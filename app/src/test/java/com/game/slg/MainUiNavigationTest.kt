@@ -101,7 +101,7 @@ class MainUiNavigationTest {
         assertEquals(3, com.game.slg.ui.EmpireTab.entries.size)
         assertEquals(3, DiplomacyTab.entries.size)
         assertEquals(3, PromotionTab.entries.size)
-        assertEquals(2, HeroTab.entries.size)
+        assertEquals(3, HeroTab.entries.size)
     }
 
     @Test

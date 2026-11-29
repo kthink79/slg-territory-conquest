@@ -104,7 +104,8 @@ fun SlgMainScreen(
                     viewport = viewport,
                     onViewportChange = onViewportChange,
                     onSelectTerritory = onSelectTerritory,
-                    onOpenRegionDetail = onOpenRegionDetail
+                    onOpenRegionDetail = onOpenRegionDetail,
+                    onOpenThreats = { onOpenTab(MainTab.WAR, WarTab.REGION.ordinal) }
                 )
                 if (state.levelUpMessage != null || state.offlineReport != null) {
                     Column(modifier = Modifier.align(Alignment.TopCenter)) {

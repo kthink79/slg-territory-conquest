@@ -16,6 +16,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -92,7 +96,43 @@ fun RegionLordsScreen(
             accent = SlgColors.Steel
         ) {
             val partners = state.lords.filterNot { it.isPlayer }
-            partners.take(12).forEach { lord ->
+            // v0.12.0 — 리더 명부 검색·필터 (이름·거점·성향 · 병력순 정렬)
+            var lordSearch by remember { mutableStateOf("") }
+            var oursOnly by remember { mutableStateOf(false) }
+            var hideBound by remember { mutableStateOf(false) }
+            var sort by remember { mutableStateOf(LordSort.POWER) }
+            val shown = LordDirectoryFilter.search(
+                lords = partners,
+                query = LordQuery(
+                    text = lordSearch,
+                    oursOnly = oursOnly,
+                    hideBound = hideBound,
+                    sort = sort
+                )
+            )
+            SlgSearchField(
+                value = lordSearch,
+                onValueChange = { lordSearch = it },
+                placeholder = "리더 이름·거점·성향으로 찾기",
+                accent = SlgColors.Steel
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                SlgChoiceChip("병력순", sort == LordSort.POWER, SlgColors.Steel) { sort = LordSort.POWER }
+                SlgChoiceChip("명성순", sort == LordSort.PRESTIGE, SlgColors.Steel) { sort = LordSort.PRESTIGE }
+                SlgChoiceChip("이름순", sort == LordSort.NAME, SlgColors.Steel) { sort = LordSort.NAME }
+                SlgChoiceChip("편입만", oursOnly, SlgColors.Success) { oursOnly = !oursOnly }
+                SlgChoiceChip("예속 제외", hideBound, SlgColors.Violet) { hideBound = !hideBound }
+            }
+            Text(
+                LordDirectoryFilter.summaryLabel(
+                    query = LordQuery(lordSearch, oursOnly, hideBound, sort),
+                    resultCount = shown.size,
+                    totalCount = partners.size
+                ),
+                color = SlgColors.Muted,
+                fontSize = SlgType.MICRO
+            )
+            shown.take(12).forEach { lord ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -176,9 +216,9 @@ fun RegionLordsScreen(
                     }
                 }
             }
-            if (partners.size > 12) {
+            if (shown.size > 12) {
                 Text(
-                    "외 ${partners.size - 12}명은 의회 명부에서 확인할 수 있습니다.",
+                    "외 ${shown.size - 12}명은 검색·필터로 좁혀서 볼 수 있습니다.",
                     color = SlgColors.Muted,
                     fontSize = SlgType.MICRO
                 )

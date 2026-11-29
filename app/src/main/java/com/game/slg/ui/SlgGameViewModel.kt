@@ -57,8 +57,13 @@ import com.game.slg.core.hero.HeroRole
 import com.game.slg.core.hero.HeroRoster
 import com.game.slg.core.hero.HeroRosterState
 import com.game.slg.core.hero.HeroStage
+import com.game.slg.core.hero.TournamentEngine
+import com.game.slg.core.hero.TournamentResult
 import com.game.slg.core.map.MapNode
 import com.game.slg.core.map.MapExpansionEngine
+import com.game.slg.core.map.ThreatCandidate
+import com.game.slg.core.map.ThreatSummary
+import com.game.slg.core.map.ThreatSummaryEngine
 import com.game.slg.core.map.TerritoryMapLayout
 import com.game.slg.core.model.BillType
 import com.game.slg.core.model.CombatArm
@@ -127,6 +132,8 @@ import com.game.slg.core.region.EmergencyCouncil
 import com.game.slg.core.region.EmergencyCouncilEngine
 import com.game.slg.core.region.SeasonClock
 import com.game.slg.core.region.SeasonClockEngine
+import com.game.slg.core.region.SeasonEvent
+import com.game.slg.core.region.SeasonEventEngine
 import com.game.slg.core.region.LeaderBond
 import com.game.slg.core.region.LeaderStatus
 import com.game.slg.core.region.RegionBoard
@@ -237,6 +244,28 @@ data class AdjacentSheet(
 )
 
 /** 히든 인재(위장 신분) 동향 */
+/**
+ * 천하제일 영웅 비무대회 진행 상태 (v0.12.0).
+ *
+ * · entries — 출전 등록한 우리 영웅 id (최대 [TournamentEngine.REPRESENTATIVES]명)
+ * · result — 마지막 대회 결과 (닫으면 null)
+ * · lastTurn — 마지막으로 출전한 절기 순번 (한 절기에 한 번만)
+ */
+data class TournamentState(
+    val entries: List<String> = emptyList(),
+    val result: TournamentResult? = null,
+    val lastTurn: Int = -1,
+    val message: String? = null
+) {
+    fun has(heroId: String): Boolean = entries.contains(heroId)
+
+    /** 대표 3명이 다 찼는지 */
+    val ready: Boolean get() = entries.size == TournamentEngine.REPRESENTATIVES
+
+    /** 더 등록할 수 있는 자리 */
+    val remaining: Int get() = (TournamentEngine.REPRESENTATIVES - entries.size).coerceAtLeast(0)
+}
+
 data class HiddenTalentView(
     val name: String,
     val cover: String,
@@ -477,7 +506,17 @@ data class SlgGameState(
     /** 의회 전쟁 안건을 연합 출진으로 실행하기 전 확인 카드 (v0.11.0) */
     val coalitionWarPlan: CoalitionWarPlan? = null,
     /** 마지막으로 처리한 관리 메뉴 결과 */
-    val lastAdminAction: AdminActionResult? = null
+    val lastAdminAction: AdminActionResult? = null,
+
+    // ── v0.12.0: 절기 이벤트 · 비무대회 · 로컬 알림 ──
+    /** 지금 굴러가는 절기 이벤트 (없으면 null) */
+    val seasonEvent: SeasonEvent? = null,
+    /** 지난 절기 이벤트 기록 — 최근 4줄 */
+    val seasonEventLog: List<String> = emptyList(),
+    /** 천하제일 영웅 비무대회 */
+    val tournament: TournamentState = TournamentState(),
+    /** 화면이 한 번 소비하는 로컬 알림 1건 */
+    val localNotification: SlgLocalNotification? = null
 ) {
     /** 배치된 영웅이 주는 실제 보너스 */
     /** 지휘 레벨과 통치 지역을 함께 반영한 실제 작전 반경 */
@@ -799,6 +838,54 @@ data class SlgGameState(
     /** 인접 지역 1곳에 지금 붙는 의회 명분 */
     fun casusBelliFor(regionCode: String): CasusBelli =
         WarAgendaEngine.casusBelliFor(warAgendas, regionCode)
+
+    // ── v0.12.0: 절기 이벤트 · 인접 위협 · 비무대회 ─────────────────
+
+    /** 지도 위 절기 이벤트 배지 — "🌾 대풍년 · 1절기 남음" */
+    val seasonEventBadge: String? get() = SeasonEventEngine.badgeLabel(seasonEvent)
+
+    /** 이번 절기 아군 행군·공격 보정 (%p) — 음수면 페널티 */
+    val seasonCombatPercent: Int get() = SeasonEventEngine.combatPercent(seasonEvent)
+
+    /** 이번 절기 연구 비용 할인 (%) */
+    val seasonResearchDiscount: Int get() = SeasonEventEngine.researchDiscountPercent(seasonEvent)
+
+    /**
+     * 지도 인접(hop 1) 거점 위협 후보 — 우리 연합으로 들어온 곳은 뺀다.
+     * 화면에서 매번 명부를 생성하지 않도록 지도 노드 값만 쓴다.
+     */
+    val threatCandidates: List<ThreatCandidate>
+        get() {
+            val oursCodes = (
+                territories.map { it.code.substringBefore(':') } +
+                    conquests.map { it.regionCode } +
+                    listOf(regionCode)
+                ).toSet()
+            return mapNodes
+                .filter { it.hopDistance == 1 && !it.isHome }
+                .map { node ->
+                    ThreatCandidate(
+                        code = node.code,
+                        name = node.name,
+                        troops = node.troops,
+                        relationLabel = node.relationLabel,
+                        hop = node.hopDistance,
+                        locked = node.isLocked,
+                        ours = node.code in oursCodes,
+                        casusBelli = warAgendas.any { it.regionCode == node.code }
+                    )
+                }
+        }
+
+    /** 지도 카드에 올리는 인접 위협 요약 */
+    val adjacentThreats: ThreatSummary
+        get() = ThreatSummaryEngine.build(totalTroops, threatCandidates)
+
+    /** 비무대회 출전 후보 — 보유 영웅 전부(전투력 순) */
+    val tournamentCandidates: List<Hero>
+        get() = heroes.ownedHeroes.sortedWith(
+            compareByDescending<Hero> { TournamentEngine.powerOf(it) }.thenBy { it.name }
+        )
 
     /** 관리 메뉴 실행에 쓰는 현재 값 */
     fun adminContext(): AdminContext = AdminContext(
@@ -1383,12 +1470,69 @@ class SlgGameViewModel(
     /** 절기 진행 — 4계절 순환 (봄 세수 · 여름 재난 · 가을 결산 · 겨울 유지비) */
     fun advanceSeason(dikeMaintenanceDone: Boolean = true) {
         val now = System.currentTimeMillis()
-        _uiState.update { s ->
-            nextSeasonState(s, dikeMaintenanceDone)
-                // 수동 진행도 시계를 현재에 맞춘다 — 다음 자동 절기는 여기서부터 센다
-                .copy(clock = s.clock.copy(lastTickMillis = now))
-        }
+        val before = _uiState.value
+        val after = nextSeasonState(before, dikeMaintenanceDone)
+            // 수동 진행도 시계를 현재에 맞춘다 — 다음 자동 절기는 여기서부터 센다
+            .copy(clock = before.clock.copy(lastTickMillis = now))
+        _uiState.value = after.copy(
+            // v0.12.0 — 절기 완료·외곽 습격은 로컬 알림으로도 알린다(권한이 있으면)
+            localNotification = seasonNotification(before, after, seasons = 1)
+                ?: before.localNotification
+        )
         persist()
+    }
+
+    /** 절기 이벤트 시드 — 지역과 고정된 값이라 같은 지역·같은 절기면 결과가 같다 */
+    private fun eventSeed(s: SlgGameState): Long =
+        s.regionCode.hashCode().toLong() * 1_000_003L
+
+    /** 로컬 알림 일련번호 — 같은 알림이 덮어쓰이지 않게 한다 */
+    private var notificationSeq: Int = 0
+
+    /**
+     * 절기를 진행한 결과에서 알림 1건을 만든다.
+     *
+     * · 외곽 습격(긴급 의회가 새로 열림)이 있으면 그것이 먼저다.
+     * · 그 밖에는 절기 완료 알림을 띄운다. 절기가 흐르지 않았으면 null.
+     */
+    private fun seasonNotification(
+        before: SlgGameState,
+        after: SlgGameState,
+        seasons: Int
+    ): SlgLocalNotification? {
+        val emergency = after.emergency
+        val raidIsNew = emergency != null && emergency.pending &&
+            emergency.calledTurn != before.emergency?.calledTurn
+        if (raidIsNew && emergency != null) {
+            notificationSeq += 1
+            return SlgLocalNotification(
+                id = notificationSeq,
+                channel = SlgNotifier.CHANNEL_RAID,
+                title = "🚨 외곽 습격 — ${emergency.invaderName}",
+                body = "${emergency.regionName} 외곽이 습격받았습니다." +
+                    " 병력 ${"%,d".format(emergency.troopsLost)}명 손실 — 긴급 방어 의회가 열렸습니다.",
+                targetTab = MainTab.DOMAIN,
+                targetSub = DomainTab.COUNCIL.ordinal
+            )
+        }
+        if (seasons <= 0) return null
+        notificationSeq += 1
+        val eventText = after.seasonEvent?.let { " · ${it.label}" } ?: ""
+        return SlgLocalNotification(
+            id = notificationSeq,
+            channel = SlgNotifier.CHANNEL_SEASON,
+            title = "🌾 절기 ${seasons}회 완료$eventText",
+            body = "${after.seasonName.substringBefore(" (")} · 자금 ${"%,d".format(after.gold)}G · " +
+                "식량 ${"%,d".format(after.food)}석 · 병력 ${after.troops}명 — 확인하고 다음 절기를 정하세요.",
+            targetTab = MainTab.DOMAIN,
+            targetSub = DomainTab.SEASON.ordinal
+        )
+    }
+
+    /** 화면이 알림을 띄운 뒤 비운다 */
+    fun consumeNotification() {
+        if (_uiState.value.localNotification == null) return
+        _uiState.update { it.copy(localNotification = null) }
     }
 
     /**
@@ -1506,6 +1650,32 @@ class SlgGameViewModel(
             val foodAfterAi = (foodBeforeAi - aiOutcome.foodLoss).coerceAtLeast(0)
             val message = "[절기 순환: ${season.displayName}] ${result.message}" + heroNote + baseNote +
                 empireNote + mercNote
+            // ── 절기별 랜덤 이벤트 (v0.12.0) ─────────────────────────
+            //  · 지난 절기 이벤트를 한 칸 줄이고(tick), 끝났으면 새로 굴린다.
+            //  · 굴린 결과는 시드 고정이라 같은 지역·같은 절기면 항상 같다.
+            val carriedEvent = SeasonEventEngine.tick(s.seasonEvent)
+            val rolledEvent = if (carriedEvent == null) {
+                SeasonEventEngine.roll(
+                    seasonTurn = aiOrder.turn,
+                    seed = eventSeed(s),
+                    seasonName = nextSeason.displayName,
+                    previous = s.seasonEvent
+                )
+            } else null
+            val nextEvent = rolledEvent ?: carriedEvent
+            // 이벤트 %는 이번 절기 수입(세수·기본 수급·조공)을 기준으로 계산한다
+            val goldIncome = (baseGold + heroGold + empire.goldGain).coerceAtLeast(1)
+            val foodIncome = (baseFood + heroGrain + empire.foodGain).coerceAtLeast(1)
+            val eventGold = SeasonEventEngine.goldBonus(nextEvent, goldIncome)
+            val eventFood = SeasonEventEngine.foodBonus(nextEvent, foodIncome)
+            val eventMorale = nextEvent?.effects?.moraleDelta ?: 0
+            val eventPrestige = nextEvent?.effects?.prestigeDelta ?: 0
+            val eventNote = if (rolledEvent != null) {
+                "\n" + SeasonEventEngine.logLine(rolledEvent)
+            } else ""
+            val eventLog = if (rolledEvent != null) {
+                (s.seasonEventLog + SeasonEventEngine.logLine(rolledEvent)).takeLast(4)
+            } else s.seasonEventLog
             // ── 긴급 의회 · 상호 방어 · 방어 태세 ──────────────────────
             // 타 지역 세력이 우리 외곽을 습격하면 긴급 의회가 열린다(이미 열려 있으면 갱신).
             val raid = aiOutcome.raids.firstOrNull()
@@ -1553,8 +1723,12 @@ class SlgGameViewModel(
 
             return s.copy(
                 seasonName = nextSeason.displayName,
-                gold = goldAfterAi,
-                food = foodAfterAi,
+                gold = (goldAfterAi + eventGold).coerceAtLeast(0),
+                food = (foodAfterAi + eventFood).coerceAtLeast(0),
+                morale = (s.morale + eventMorale).coerceIn(0, 100),
+                prestige = (s.prestige + eventPrestige).coerceIn(0, 100),
+                seasonEvent = nextEvent,
+                seasonEventLog = eventLog,
                 troops = newTroopsAfterAi,
                 territories = empire.territories,
                 mercenaries = mercMaintenance.bands,
@@ -1576,8 +1750,9 @@ class SlgGameViewModel(
                 command = gained,
                 unlockedHop = gained.unlockedHop,
                 levelUpMessage = if (gained.level != before.level) levelUpText(gained) else s.levelUpMessage,
-                log = (s.log + message + pendingNote + listOfNotNull(unionMessage) + aiOutcome.lines).takeLast(8),
-                statusMessage = message + pendingNote + aiNote
+                log = (s.log + message + pendingNote + listOfNotNull(unionMessage) + aiOutcome.lines +
+                    listOfNotNull(rolledEvent?.let { SeasonEventEngine.logLine(it) })).takeLast(8),
+                statusMessage = message + pendingNote + aiNote + eventNote
             ).let { expandedMap(it) }
     }
 
@@ -1666,7 +1841,7 @@ class SlgGameViewModel(
             if (previous != null && !s.researchedTechs.contains(previous.id)) {
                 return@update s.copy(statusMessage = "[연구 불가] 선행 기술 '${previous.name}'을(를) 먼저 연구해야 합니다.")
             }
-            val discount = s.heroBonus.researchDiscountPercent.coerceIn(0, 60)
+            val discount = (s.heroBonus.researchDiscountPercent + s.seasonResearchDiscount).coerceIn(0, 70)
             val cost = (tech.cost * (100 - discount) / 100).coerceAtLeast(1)
             if (s.gold < cost) {
                 return@update s.copy(statusMessage = "[연구 불가] 자금이 부족합니다. (필요 ${cost}G / 보유 ${s.gold}G)")
@@ -1872,7 +2047,7 @@ class SlgGameViewModel(
             val opsBonus = (
                 s.heroBonus.combatPercent + s.coalition.battleBonusPercent +
                     s.defensePostureBonusPercent + casusBelli.combatBonusPercent +
-                    (if (s.adminCombatTurns > 0) 10 else 0)
+                    (if (s.adminCombatTurns > 0) 10 else 0) + s.seasonCombatPercent
                 ).coerceAtMost(90)
             val strat = StrategyBattleEngine.resolve(
                 own = own,
@@ -2450,7 +2625,7 @@ class SlgGameViewModel(
             val opsBonus = (
                 s.heroBonus.combatPercent + s.coalition.battleBonusPercent +
                     s.defensePostureBonusPercent + plan.casusBelli.combatBonusPercent +
-                    (if (s.adminCombatTurns > 0) 10 else 0)
+                    (if (s.adminCombatTurns > 0) 10 else 0) + s.seasonCombatPercent
                 ).coerceAtMost(90)
             val strat = StrategyBattleEngine.resolve(
                 own = own,
@@ -2844,6 +3019,121 @@ class SlgGameViewModel(
         _uiState.update { it.copy(offlineReport = null) }
     }
 
+    // ──────────────────────────────────────────────────────────────
+    // 천하제일 영웅 비무대회 (v0.12.0)
+    // ──────────────────────────────────────────────────────────────
+
+    /**
+     * 대표 등록·해제 — 보유 영웅만, 최대 [TournamentEngine.REPRESENTATIVES]명.
+     * 이미 다 찾으면 가장 먼저 등록한 대표를 밀어내고 교대한다.
+     */
+    fun toggleTournamentEntry(heroId: String) {
+        _uiState.update { s ->
+            val state = s.tournament
+            val hero = HeroRoster.byId(heroId)
+            if (hero == null || !s.heroes.recordOf(heroId).owned) {
+                return@update s.copy(
+                    tournament = state.copy(message = "[별무] 보유 영웅만 대표로 세울 수 있습니다.")
+                )
+            }
+            val entries = when {
+                state.has(heroId) -> state.entries - heroId
+                state.entries.size >= TournamentEngine.REPRESENTATIVES ->
+                    state.entries.drop(1) + heroId
+                else -> state.entries + heroId
+            }
+            s.copy(
+                tournament = state.copy(
+                    entries = entries,
+                    message = "${hero.name} — 대표 ${entries.size}/${TournamentEngine.REPRESENTATIVES}"
+                )
+            )
+        }
+    }
+
+    /** 전루력 상위 3명을 한 번에 대표로 앉힌다 */
+    fun autoPickTournamentEntries() {
+        _uiState.update { s ->
+            val picked = TournamentEngine
+                .recommendedRepresentatives(s.heroes.ownedHeroes)
+                .map { it.id }
+            s.copy(
+                tournament = s.tournament.copy(
+                    entries = picked,
+                    message = "전루력 상위 ${picked.size}명을 대표로 앉혔습니다."
+                )
+            )
+        }
+    }
+
+    /**
+     * 대회 개최 — 출전비 [TournamentEngine.ENTRY_FEE]G, 한 절기에 한 번.
+     * 보상은 우리 대표의 성적에 따라 자금·명성·호감도로 주어진다.
+     */
+    fun runTournament() {
+        _uiState.update { s ->
+            val state = s.tournament
+            if (!state.ready) {
+                return@update s.copy(
+                    tournament = state.copy(
+                        message = "[별무] 대표 ${TournamentEngine.REPRESENTATIVES}명을 먼저 세우세요 (현재 ${state.entries.size}명)."
+                    )
+                )
+            }
+            if (state.lastTurn == s.seasonTurn) {
+                return@update s.copy(
+                    tournament = state.copy(message = "[별무] 이번 절기에는 이미 출전했습니다 — 다음 절기에 다시 열립니다.")
+                )
+            }
+            if (s.gold < TournamentEngine.ENTRY_FEE) {
+                return@update s.copy(
+                    tournament = state.copy(
+                        message = "[별무] 출전비 ${TournamentEngine.ENTRY_FEE}G 가 모자랍니다 (보유 ${s.gold}G)."
+                    )
+                )
+            }
+            val ours = state.entries.mapNotNull { id ->
+                HeroRoster.byId(id)?.takeIf { s.heroes.recordOf(id).owned }
+            }
+            if (ours.isEmpty()) {
+                return@update s.copy(
+                    tournament = state.copy(message = "[별무] 출전할 보유 영웅이 없습니다.")
+                )
+            }
+            val seed = eventSeed(s) * 31L + s.seasonTurn * 7_919L
+            val result = TournamentEngine.run(
+                ourHeroes = ours,
+                seed = seed,
+                excludeIds = s.heroes.ownedHeroes.map { it.id }.toSet()
+            )
+            // 호감도 보상은 우리 대표 중 가장 멀리 간 영웅에게 들어간다
+            val roster = result.ourBest?.let { best ->
+                val record = s.heroes.recordOf(best.heroId)
+                s.heroes.withRecord(
+                    record.copy(affinity = (record.affinity + result.rewardAffinity).coerceIn(0, 100))
+                )
+            } ?: s.heroes
+            s.copy(
+                gold = (s.gold - TournamentEngine.ENTRY_FEE + result.rewardGold).coerceAtLeast(0),
+                prestige = (s.prestige + result.rewardPrestige).coerceIn(0, 100),
+                heroes = roster,
+                log = (s.log + result.headline).takeLast(8),
+                statusMessage = result.headline,
+                tournament = state.copy(
+                    result = result,
+                    lastTurn = s.seasonTurn,
+                    message = result.headline
+                )
+            )
+        }
+        persist()
+    }
+
+    /** 결과 카드를 닫는다 */
+    fun dismissTournamentResult() {
+        _uiState.update { it.copy(tournament = it.tournament.copy(result = null)) }
+    }
+
     /**
      * 화면 시계가 15초마다 부른다 — 흐른 시간만큼 절기를 자동으로 진행한다.
      *
@@ -2917,6 +3207,8 @@ class SlgGameViewModel(
         _uiState.value = state.copy(
             clock = tick.clock,
             offlineReport = report,
+            // v0.12.0 — 자동으로 흐른 절기·외곽 습격도 알림으로 남긴다
+            localNotification = seasonNotification(before, state, applyDue) ?: before.localNotification,
             statusMessage = "[시간] 절기 " + ("%d".format(applyDue)) + "회가 자동으로 흘렀습니다 — " +
                 state.seasonName.substringBefore(" (")
         )
@@ -3032,7 +3324,8 @@ class SlgGameViewModel(
                 enemyStrategy = enemyStrategy,
                 ownTech = s.weaponTech,
                 enemyTechLevel = StrategyBattleEngine.enemyTechLevel(s.unlockedHop, enemySeed),
-                ownOpsBonusPercent = (s.heroBonus.combatPercent + s.coalitionBonusPercent).coerceAtMost(60),
+                ownOpsBonusPercent = (s.heroBonus.combatPercent + s.coalitionBonusPercent +
+                    s.seasonCombatPercent).coerceAtMost(60),
                 defenseBonusRatio = if (weDefend) facilityEngine.defenseBonus(s.facilities) else 0.0,
                 casualtyReduction = if (weDefend) facilityEngine.casualtyReduction(s.facilities) else 0.0,
                 fortressReduction = if (weDefend) (fortress?.casualtyReductionRatio ?: 0.0) else 0.0,
@@ -4264,7 +4557,8 @@ class SlgGameViewModel(
                 enemyStrategy = enemyStrategy,
                 ownTech = s.weaponTech,
                 enemyTechLevel = StrategyBattleEngine.enemyTechLevel(s.unlockedHop, target.name.hashCode()),
-                ownOpsBonusPercent = (s.heroBonus.combatPercent + s.coalitionBonusPercent).coerceAtMost(60),
+                ownOpsBonusPercent = (s.heroBonus.combatPercent + s.coalitionBonusPercent +
+                    s.seasonCombatPercent).coerceAtMost(60),
                 defending = false
             )
             val win = strat.ownWon

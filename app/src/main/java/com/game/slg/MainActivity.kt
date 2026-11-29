@@ -1,9 +1,15 @@
 package com.game.slg
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -24,6 +30,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.game.slg.core.map.MapViewport
 import com.game.slg.core.map.TerritoryMapLayout
 import com.game.slg.ui.AdjacentActionSheetOverlay
@@ -37,6 +47,7 @@ import com.game.slg.ui.SlgBottomNav
 import com.game.slg.ui.SlgColors
 import com.game.slg.ui.SlgGameState
 import com.game.slg.ui.SlgGameViewModel
+import com.game.slg.ui.SlgNotifier
 import com.game.slg.ui.RegionDetailMapOverlay
 import com.game.slg.ui.SlgInfoOverlay
 import com.game.slg.ui.SlgIntroScreen
@@ -44,6 +55,7 @@ import com.game.slg.ui.SlgMainScreen
 import com.game.slg.ui.SlgTabSurface
 import com.game.slg.ui.SubMenuBadges
 import kotlinx.coroutines.delay
+import androidx.core.content.ContextCompat
 
 /**
  * 「단일 연방의 황혼」 — 2020년대 대한민국 자치구 영지전.
@@ -55,10 +67,16 @@ import kotlinx.coroutines.delay
  */
 class MainActivity : ComponentActivity() {
     private lateinit var gameViewModel: SlgGameViewModel
+    lateinit var notifier: SlgNotifier
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         gameViewModel = SlgGameViewModel(store = AndroidCampaignStore(applicationContext))
+        notifier = SlgNotifier(applicationContext)
+        notifier.ensureChannels()
+        // 알림에서 앱을 열었으면 그 화면으로 바로 이동한다
+        openTabFromIntent(intent)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -69,14 +87,28 @@ class MainActivity : ComponentActivity() {
                     onBackground = SlgColors.Text
                 )
             ) {
-                SlgApp(gameViewModel)
+                SlgApp(gameViewModel, notifier)
             }
         }
+    }
+
+    /** 알림 탭으로 다시 들어왔을 때 — 인텐트가 가리키는 탭을 연다 */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openTabFromIntent(intent)
+    }
+
+    private fun openTabFromIntent(intent: Intent?) {
+        val tabName = intent?.getStringExtra(SlgNotifier.EXTRA_TARGET_TAB) ?: return
+        val tab = MainTab.entries.firstOrNull { it.name == tabName } ?: return
+        val sub = intent.getIntExtra(SlgNotifier.EXTRA_TARGET_SUB, 0)
+        if (tab != MainTab.MAP) gameViewModel.openTab(tab, sub)
     }
 }
 
 @Composable
-fun SlgApp(viewModel: SlgGameViewModel) {
+fun SlgApp(viewModel: SlgGameViewModel, notifier: SlgNotifier? = null) {
     val state by viewModel.uiState.collectAsState()
     val navigation by viewModel.navigation.collectAsState()
     var mapViewport by remember { mutableStateOf(MapViewport()) }
@@ -182,12 +214,41 @@ fun SlgApp(viewModel: SlgGameViewModel) {
 
     // 지속 시간 흐름 — 15초마다 시계를 점검해 절기를 자동으로 진행한다.
     // 앱을 닫아 둔 동안 흐른 시간은 다음 점검에서 한꺼번에 따라잡고 AI 대행 리포트를 남긴다.
-    LaunchedEffect(state.stage, state.playerLordId) {
+    //
+    // v0.12.0(2026-11-29): 화면이 멈춘(ON_STOP) 뒤에도 도는 루프를 막기 위해
+    // repeatOnLifecycle(STARTED) 로 감쌌다. 앱을 배경으로 보내면 루프가 취소되고,
+    // 다시 앞으로 나오면 그 사이 흐른 시간을 tickRealTime 이 미접속 경과로 따라잡는다.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(state.stage, state.playerLordId, lifecycleOwner) {
         if (state.stage != GameStage.PLAY) return@LaunchedEffect
-        while (true) {
-            viewModel.tickRealTime()
-            delay(15_000L)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                viewModel.tickRealTime()
+                delay(15_000L)
+            }
         }
+    }
+
+    // v0.12.0 — POST_NOTIFICATIONS 권한을 존중하는 로컬 알림.
+    //  · 플레이 화면에 들어왔을 때 아직 권한이 없으면 한 번만 묻는다.
+    //  · 권한이 없으면 알림은 조용히 건너뛰고 게임은 그대로 진행된다.
+    val context = LocalContext.current
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(state.stage) {
+        if (state.stage != GameStage.PLAY || notifier == null) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@LaunchedEffect
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    LaunchedEffect(state.localNotification) {
+        val pending = state.localNotification ?: return@LaunchedEffect
+        notifier?.post(pending)
+        viewModel.consumeNotification()
     }
 }
 

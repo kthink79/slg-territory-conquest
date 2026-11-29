@@ -127,7 +127,11 @@ fun SlgTabSurface(
                     onSearch = { viewModel.searchHeroes() },
                     onAcceptVisit = { viewModel.acceptHeroVisit() },
                     onDeclineVisit = { viewModel.declineHeroVisit() },
-                    onDismiss = { viewModel.dismissHero(it) }
+                    onDismiss = { viewModel.dismissHero(it) },
+                    onToggleTournamentEntry = { viewModel.toggleTournamentEntry(it) },
+                    onAutoPickTournament = { viewModel.autoPickTournamentEntries() },
+                    onRunTournament = { viewModel.runTournament() },
+                    onDismissTournamentResult = { viewModel.dismissTournamentResult() }
                 )
 
                 MainTab.WAR -> WarSurface(state, navigation.sub, viewModel)

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -39,9 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.game.slg.core.map.MapNode
 import com.game.slg.core.map.MapViewport
+import com.game.slg.core.map.ThreatSummary
 import com.game.slg.core.map.TerritoryMapLayout
 import com.game.slg.core.model.TerrainType
 import com.game.slg.core.region.RegionCatalog
+import com.game.slg.core.region.SeasonEventEngine
 
 /**
  * 메인 화면 지도 — 선택 지역을 중심으로 한 제한 범위 + 단계별 안개 해제.
@@ -56,7 +59,8 @@ fun TerritoryMapPane(
     viewport: MapViewport,
     onViewportChange: (MapViewport) -> Unit,
     onSelectTerritory: (String) -> Unit,
-    onOpenRegionDetail: () -> Unit = {}
+    onOpenRegionDetail: () -> Unit = {},
+    onOpenThreats: () -> Unit = {}
 ) {
     val currentViewport by rememberUpdatedState(viewport)
     val currentOnViewportChange by rememberUpdatedState(onViewportChange)
@@ -133,6 +137,15 @@ fun TerritoryMapPane(
                     fontWeight = FontWeight.Bold
                 )
             }
+            // v0.12.0 — 지금 걸린 절기 이벤트를 지도 위에서도 보여 준다
+            state.seasonEvent?.let { event ->
+                SlgPill(
+                    SeasonEventEngine.badgeLabel(event) ?: event.label,
+                    Color(event.kind.accentHex)
+                )
+            }
+            // v0.12.0 — 인접 위협 요약 카드
+            ThreatSummaryCard(summary = state.adjacentThreats, onClick = onOpenThreats)
         }
 
         // ── 우상단: ＋ － 내 구역 ──
@@ -209,9 +222,73 @@ fun TerritoryMapPane(
     }
 }
 
+/**
+ * 지도 인접 위협 요약 카드 (v0.12.0)
+ *
+ * 바로 옆 구역 중 우리 연합이 아닌 곳을 병력·관계로 무게를 매겨 위에서부터 2~3곳만 보여 준다.
+ * 카드를 누르면 「작전 » 지역」으로 이동해 교전·외교를 결정한다.
+ */
 @Composable
-private fun MapControlButton(label: String, onClick: () -> Unit) {
-    Box(
+private fun ThreatSummaryCard(summary: ThreatSummary, onClick: () -> Unit) {
+    val accent = Color(summary.accentHex)
+    Column(
+        modifier = Modifier
+            .widthIn(max = 206.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color(0xD90C0E13))
+            .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                summary.headline,
+                color = accent,
+                fontSize = SlgType.MICRO,
+                fontWeight = FontWeight.ExtraBold,
+                maxLines = 1,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            Spacer(Modifier.width(3.dp))
+            Text("›", color = accent, fontSize = SlgType.MICRO, fontWeight = FontWeight.Bold)
+        }
+        if (summary.isEmpty) {
+            Text(
+                summary.detail,
+                color = SlgColors.Muted,
+                fontSize = SlgType.MICRO,
+                maxLines = 1
+            )
+        } else {
+            summary.entries.take(2).forEach { entry ->
+                Text(
+                    "• ${entry.label}",
+                    color = SlgColors.Text.copy(alpha = 0.88f),
+                    fontSize = SlgType.MICRO,
+                    maxLines = 1
+                )
+            }
+            if (summary.entries.size > 2) {
+                Text(
+                    "외 ${summary.entries.size - 2}곳",
+                    color = SlgColors.Muted,
+                    fontSize = SlgType.MICRO,
+                    maxLines = 1
+                )
+            }
+            Text(
+                summary.detail,
+                color = SlgColors.Muted,
+                fontSize = SlgType.MICRO,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapControlButton(label: String, onClick: () -> Unit) {    Box(
         modifier = Modifier
             .size(32.dp)
             .clip(CircleShape)

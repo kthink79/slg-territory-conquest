@@ -85,10 +85,13 @@ enum class DomainTab(val label: String, val icon: String) {
     ADMIN("행정", "🏢")
 }
 
-/** 영웅 탭 상단 탭 — 배치 / 영입 */
+/** 영웅 탭 상단 탭 — 배치 / 영입 / 비무 */
 enum class HeroTab(val label: String, val icon: String) {
     PLACE("배치", "🎖"),
-    RECRUIT("영입", "🔎")
+    RECRUIT("영입", "🔎"),
+
+    /** 천하제일 영웅 비무대회 (v0.12.0) */
+    TOURNAMENT("비무", "🏆")
 }
 
 /** 작전 탭 상단 탭 */
@@ -478,6 +481,51 @@ object StatusAlertBuilder {
                 severity = AlertSeverity.INFO,
                 target = MainTab.DOMAIN,
                 targetSub = DomainTab.ADMIN.ordinal
+            )
+        }
+        // ── v0.12.0: 절기 이벤트 · 인접 위협 · 비무대회 ──
+        state.seasonEvent?.let { event ->
+            alerts += StatusAlert(
+                id = "alert_season_event",
+                icon = event.kind.emoji,
+                short = event.kind.title,
+                title = event.headline,
+                severity = when {
+                    event.effects.combatPercent < 0 || event.effects.foodPercent <= -20 -> AlertSeverity.WARNING
+                    else -> AlertSeverity.INFO
+                },
+                target = MainTab.DOMAIN,
+                targetSub = DomainTab.SEASON.ordinal
+            )
+        }
+        val threatSummary = state.adjacentThreats
+        if (!threatSummary.isEmpty && threatSummary.level != com.game.slg.core.map.ThreatLevel.CALM) {
+            alerts += StatusAlert(
+                id = "alert_threat",
+                icon = threatSummary.level.icon,
+                short = "위협 ${threatSummary.entries.size}곳",
+                title = threatSummary.headline + " — " + threatSummary.detail,
+                severity = when (threatSummary.level) {
+                    com.game.slg.core.map.ThreatLevel.CRITICAL -> AlertSeverity.CRITICAL
+                    com.game.slg.core.map.ThreatLevel.PRESSING -> AlertSeverity.WARNING
+                    else -> AlertSeverity.INFO
+                },
+                target = MainTab.WAR,
+                targetSub = WarTab.REGION.ordinal
+            )
+        }
+        if (state.tournament.ready &&
+            state.tournament.lastTurn != state.seasonTurn &&
+            state.gold >= com.game.slg.core.hero.TournamentEngine.ENTRY_FEE
+        ) {
+            alerts += StatusAlert(
+                id = "alert_tournament",
+                icon = "🏆",
+                short = "비무 출전",
+                title = "천하제일 영웅 비무대회 — 대표 3명이 준비되어 있습니다",
+                severity = AlertSeverity.INFO,
+                target = MainTab.HERO,
+                targetSub = HeroTab.TOURNAMENT.ordinal
             )
         }
         return alerts

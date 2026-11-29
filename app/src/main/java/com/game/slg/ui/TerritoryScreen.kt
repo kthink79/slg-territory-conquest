@@ -410,6 +410,50 @@ private fun SeasonPanel(
         }
     }
 
+    // ── 절기 이벤트 (v0.12.0) — 절기가 바뀔 때 확률로 붙는다 ──
+    state.seasonEvent?.let { event ->
+        val accent = Color(event.kind.accentHex)
+        SlgSectionCard(
+            title = "${event.kind.emoji} ${event.kind.title}",
+            badge = if (event.remainingTurns > 1) "${event.remainingTurns}절기 남음" else "이번 절기",
+            accent = accent
+        ) {
+            Text(
+                event.headline,
+                color = SlgColors.Text,
+                fontSize = SlgType.BODY_SMALL,
+                fontWeight = FontWeight.Bold,
+                lineHeight = SlgLine.BODY
+            )
+            SlgEffectRow(
+                effects = listOf(Effect("🎯", event.effects.summary(), accent))
+            )
+            Text(
+                event.detail,
+                color = SlgColors.Text.copy(alpha = 0.85f),
+                fontSize = SlgType.MICRO,
+                lineHeight = SlgLine.MICRO
+            )
+            Text(
+                "⏱ 다음 절기로 넘어가면 효과가 한 칸 줄어듭니다.",
+                color = SlgColors.Muted,
+                fontSize = SlgType.MICRO
+            )
+        }
+    }
+    if (state.seasonEventLog.isNotEmpty()) {
+        SlgSectionCard(title = "지난 절기 이벤트", badge = "${state.seasonEventLog.size}건", accent = SlgColors.Muted) {
+            state.seasonEventLog.reversed().forEach { line ->
+                Text(
+                    line,
+                    color = SlgColors.Text.copy(alpha = 0.85f),
+                    fontSize = SlgType.MICRO,
+                    lineHeight = SlgLine.MICRO
+                )
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
