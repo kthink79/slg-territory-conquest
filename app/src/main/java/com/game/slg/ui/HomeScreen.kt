@@ -44,14 +44,18 @@ import com.game.slg.core.model.PromotionStage
 /** 메인 화면 고정 높이 — 지도가 남는 공간을 모두 차지한다 */
 object HomeLayout {
     const val TOP_BAR = 56
+
+    /** 지도 탭 세그먼트 줄 (지도·작전·명부·전과) */
+    const val SEGMENT = 50
+
     const val STATUS_STRIP = 120
 
-    /** 하단 메인 탭 바 높이 (지도 밖에 놓인다) */
-    const val BOTTOM_NAV = 76
+    /** 하단 메인 탭 바 높이 (지도 밖에 놓인다) — 탭이 4칸이라 더 키웠다 */
+    const val BOTTOM_NAV = 80
 
     /** 주어진 화면 높이에서 지도가 차지하는 높이 */
     fun mapHeight(screenHeightDp: Int): Int =
-        (screenHeightDp - TOP_BAR - STATUS_STRIP - BOTTOM_NAV).coerceAtLeast(0)
+        (screenHeightDp - TOP_BAR - SEGMENT - STATUS_STRIP - BOTTOM_NAV).coerceAtLeast(0)
 }
 
 /**
@@ -59,7 +63,9 @@ object HomeLayout {
  *
  * ```text
  * ┌──────────────────────────────────┐
- * │ 💰4200 🌾8600 ⚔1200  🛡 보호 7턴  📊 │
+ * │ 💰4200 🌾8600 ⚔1200 🗓봄   📊 3 │
+ * ├──────────────────────────────────┤
+ * │ [🗺 지도] [⚔ 작전] [🗡 명부] [📜 전과] │
  * ├──────────────────────────────────┤
  * │        제한 범위 지도              │
  * ├──────────────────────────────────┤
@@ -67,7 +73,7 @@ object HomeLayout {
  * │ 🛡 지역 연합 · 스폰 보호 7턴 남음     │
  * │ 🚪이재민 🛰정찰조 🏛표결2 →          │
  * └──────────────────────────────────┘
- *        🗺 지도 🏙 영지 🦸 영웅 ⚔ 작전 🤝 외교
+ *    🗺 지도   🏙 영지   🦸 영웅   🤝 연방
  * ```
  */
 @Composable
@@ -76,7 +82,7 @@ fun SlgMainScreen(
     viewport: MapViewport,
     onViewportChange: (MapViewport) -> Unit,
     onSelectTerritory: (String) -> Unit,
-    onOpenTab: (MainTab, Int) -> Unit,
+    onOpenTab: (MainTab, Int, Int) -> Unit,
     onAdvanceSeason: () -> Unit,
     onOpenInfo: () -> Unit,
     onDismissLevelUp: () -> Unit = {},
@@ -94,7 +100,13 @@ fun SlgMainScreen(
                 state = state,
                 alertCount = alerts.size,
                 onOpenInfo = onOpenInfo,
-                onResourceTap = { boostSheet = it }
+                onResourceTap = { boostSheet = it },
+                onSeasonTap = { onOpenTab(MainTab.DOMAIN, DomainTab.HOME.ordinal, TerritoryTab.SEASON.ordinal) }
+            )
+
+            HomeSegmentBar(
+                state = state,
+                onOpenTab = onOpenTab
             )
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
@@ -105,7 +117,7 @@ fun SlgMainScreen(
                     onViewportChange = onViewportChange,
                     onSelectTerritory = onSelectTerritory,
                     onOpenRegionDetail = onOpenRegionDetail,
-                    onOpenThreats = { onOpenTab(MainTab.WAR, WarTab.REGION.ordinal) }
+                    onOpenThreats = { onOpenTab(MainTab.MAP, MapTab.LORDS.ordinal, 0) }
                 )
                 if (state.levelUpMessage != null || state.offlineReport != null) {
                     Column(modifier = Modifier.align(Alignment.TopCenter)) {
@@ -152,68 +164,124 @@ fun SlgMainScreen(
     }
 }
 
-/** 상단 1줄 — 재원 4종(골드·식량·인구수·병력) 칩 + 📊 정보 버튼 */
+/**
+ * 지도 탭의 세그먼트 줄 — 지도 · 작전 · 명부 · 전과.
+ * 전쟁과 지역 명부가 지도에서 한 번에 이어진다 (기존 '작전' 하단 탭을 여기로 합쳤다).
+ */
+@Composable
+private fun HomeSegmentBar(
+    state: SlgGameState,
+    onOpenTab: (MainTab, Int, Int) -> Unit
+) {
+    val labels = ScreenTabs.labelsOf(MainTab.MAP)
+    val icons = ScreenTabs.iconsOf(MainTab.MAP)
+    val badges = SubMenuBadges.countsOf(state, MainTab.MAP)
+    val accent = Color(MainTab.MAP.accentHex)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0B0E13))
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        labels.forEachIndexed { index, label ->
+            val selected = index == MapTab.VIEW.ordinal
+            val badge = badges.getOrElse(index) { 0 }
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(11.dp))
+                    .background(
+                        if (selected) accent.copy(alpha = 0.20f) else SlgColors.Surface
+                    )
+                    .border(
+                        1.dp,
+                        if (selected) accent.copy(alpha = 0.8f) else SlgColors.Line.copy(alpha = 0.6f),
+                        RoundedCornerShape(11.dp)
+                    )
+                    .clickable {
+                        if (index == MapTab.VIEW.ordinal) onOpenTab(MainTab.MAP, 0, 0)
+                        else onOpenTab(MainTab.MAP, index, 0)
+                    }
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(icons[index], fontSize = SlgType.LABEL)
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    label,
+                    color = if (selected) accent else SlgColors.Text.copy(alpha = 0.85f),
+                    fontSize = SlgType.LABEL,
+                    fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                if (badge > 0) {
+                    Spacer(Modifier.width(4.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(16.dp)
+                            .clip(CircleShape)
+                            .background(SlgColors.Danger),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            if (badge > 9) "9+" else "$badge",
+                            color = Color(0xFF10131A),
+                            fontSize = SlgType.MICRO,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 상단 1줄 — 재원 3종(골드·식량·병력) + 절기 칩 + 📊 정보 버튼 */
 @Composable
 private fun HomeTopBar(
     state: SlgGameState,
     alertCount: Int,
     onOpenInfo: () -> Unit,
-    onResourceTap: (ResourceKind) -> Unit
+    onResourceTap: (ResourceKind) -> Unit,
+    onSeasonTap: () -> Unit = {}
 ) {
     val urgent = StatusAlertBuilder.build(state).any { it.severity == AlertSeverity.CRITICAL }
-    BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        // 좁은 화면은 재원 칩을 2줄로 나누고, 넓은 화면은 한 줄에 놓는다(HUD 열 수 자동 보정)
-        val stacked = maxWidth < 390.dp
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF0E1218))
-                .padding(horizontal = 8.dp, vertical = if (stacked) 4.dp else 0.dp)
-                .height(if (stacked) 74.dp else HomeLayout.TOP_BAR.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0E1218))
+            .padding(horizontal = 8.dp)
+            .height(HomeLayout.TOP_BAR.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        LazyRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (stacked) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    ResourceKind.hudOrder.chunked(2).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            row.forEach { kind ->
-                                SlgSummaryChip(
-                                    icon = kind.icon,
-                                    value = compact(
-                                        ResourceBoosts.valueOf(
-                                            kind, state.gold, state.food, state.population, state.troops
-                                        )
-                                    ),
-                                    color = Color(kind.accentHex),
-                                    onClick = { onResourceTap(kind) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                            }
-                        }
-                    }
-                }
-            } else {
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    items(ResourceKind.hudOrder, key = { it.name }) { kind ->
-                        SlgSummaryChip(
-                            icon = kind.icon,
-                            value = compact(
-                                ResourceBoosts.valueOf(kind, state.gold, state.food, state.population, state.troops)
-                            ),
-                            color = Color(kind.accentHex),
-                            onClick = { onResourceTap(kind) }
-                        )
-                    }
-                }
+            items(ResourceKind.hudOrder, key = { it.name }) { kind ->
+                SlgSummaryChip(
+                    icon = kind.icon,
+                    value = compact(
+                        ResourceBoosts.valueOf(kind, state.gold, state.food, state.population, state.troops)
+                    ),
+                    color = Color(kind.accentHex),
+                    onClick = { onResourceTap(kind) }
+                )
             }
+            item(key = "season") {
+                val season = MainInfoPanel.seasonChip(state)
+                SlgSummaryChip(
+                    icon = season.icon,
+                    value = season.value,
+                    color = Color(season.toneHex),
+                    onClick = onSeasonTap
+                )
+            }
+        }
         Spacer(Modifier.width(2.dp))
         Box(
             modifier = Modifier
@@ -246,7 +314,6 @@ private fun HomeTopBar(
                     )
                 }
             }
-        }
         }
     }
 }
@@ -333,7 +400,7 @@ private fun OfflineReportBanner(message: String, onDismiss: () -> Unit) {
 private fun HomeStatusStrip(
     state: SlgGameState,
     alerts: List<StatusAlert>,
-    onOpenTab: (MainTab, Int) -> Unit,
+    onOpenTab: (MainTab, Int, Int) -> Unit,
     onAdvanceSeason: () -> Unit,
     onOpenRegionDetail: () -> Unit,
     onAdjacentAction: (com.game.slg.core.region.AdjacentActionKind) -> Unit = {},
@@ -381,7 +448,7 @@ private fun HomeStatusStrip(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .background(SlgColors.Brass.copy(alpha = 0.16f))
-                    .clickable { onOpenTab(MainTab.DOMAIN, DomainTab.STATS.ordinal) }
+                    .clickable { onOpenTab(MainTab.DOMAIN, DomainTab.HOME.ordinal, TerritoryTab.STATS.ordinal) }
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
@@ -409,7 +476,7 @@ private fun HomeStatusStrip(
                         if (state.union.active) SlgColors.Success.copy(alpha = 0.5f) else SlgColors.Line,
                         RoundedCornerShape(9.dp)
                     )
-                    .clickable { onOpenTab(MainTab.DIPLOMACY, DiplomacyTab.TREATY.ordinal) }
+                    .clickable { onOpenTab(MainTab.FEDERATION, FederationTab.DIPLOMACY.ordinal, DiplomacyTab.TREATY.ordinal) }
                     .padding(horizontal = 9.dp, vertical = 6.dp)
             ) {
                 Text(
@@ -547,7 +614,10 @@ private fun HomeStatusStrip(
         } else {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 items(alerts, key = { it.id }) { alert ->
-                    AlertChip(alert = alert, onClick = { onOpenTab(alert.target, alert.targetSub) })
+                    AlertChip(
+                        alert = alert,
+                        onClick = { onOpenTab(alert.target, alert.targetSub, alert.targetInner) }
+                    )
                 }
             }
         }
@@ -582,7 +652,7 @@ private fun AlertChip(alert: StatusAlert, onClick: () -> Unit) {
 fun SlgInfoOverlay(
     state: SlgGameState,
     onClose: () -> Unit,
-    onOpenTab: (MainTab, Int) -> Unit,
+    onOpenTab: (MainTab, Int, Int) -> Unit,
     onReplayIntro: () -> Unit = {},
     onRestart: () -> Unit = {}
 ) {
@@ -714,7 +784,7 @@ fun SlgInfoOverlay(
                     accent = SlgColors.Violet,
                     onClick = {
                         onClose()
-                        onOpenTab(MainTab.HERO, HeroTab.PLACE.ordinal)
+                        onOpenTab(MainTab.HERO, HeroTab.PLACE.ordinal, 0)
                     }
                 )
             }
@@ -731,7 +801,7 @@ fun SlgInfoOverlay(
                         .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(9.dp))
                         .clickable {
                             onClose()
-                            onOpenTab(alert.target, alert.targetSub)
+                            onOpenTab(alert.target, alert.targetSub, alert.targetInner)
                         }
                         .padding(horizontal = 9.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -772,27 +842,36 @@ fun SlgInfoOverlay(
                 accent = SlgColors.Steel
             )
 
-            SlgChoiceCard(
-                title = "인트로 다시보기",
-                icon = "🎬",
-                effects = listOf(Effect("📱", "4장면", SlgColors.Violet)),
-                accent = SlgColors.Violet,
-                onClick = {
-                    onClose()
-                    onReplayIntro()
-                }
-            )
+            // ── 보관 — 저장·불러오기는 자동이고, 여기서 초기화만 고른다 ──
+            SlgSectionCard(title = "📦 보관", badge = "자동 저장", accent = SlgColors.Steel) {
+                Text(
+                    "진행은 절기를 넘길 때마다 저장됩니다. 앱을 닫았다 다시 열면 마지막 저장에서 이어집니다.",
+                    color = SlgColors.Muted,
+                    fontSize = SlgType.MICRO,
+                    lineHeight = SlgLine.MICRO
+                )
+                SlgChoiceCard(
+                    title = "인트로 다시보기",
+                    icon = "🎬",
+                    effects = listOf(Effect("📱", "4장면", SlgColors.Violet)),
+                    accent = SlgColors.Violet,
+                    onClick = {
+                        onClose()
+                        onReplayIntro()
+                    }
+                )
 
-            SlgChoiceCard(
-                title = "새 게임 — 지역 다시 선택",
-                icon = "🔄",
-                effects = listOf(Effect("🗺", "저장 삭제", SlgColors.Danger)),
-                accent = SlgColors.Danger,
-                onClick = {
-                    onClose()
-                    onRestart()
-                }
-            )
+                SlgChoiceCard(
+                    title = "새 게임 — 지역 다시 선택",
+                    icon = "🔄",
+                    effects = listOf(Effect("🗺", "저장 삭제", SlgColors.Danger)),
+                    accent = SlgColors.Danger,
+                    onClick = {
+                        onClose()
+                        onRestart()
+                    }
+                )
+            }
 
             SlgLogBox(state.log, maxLines = 3)
         }

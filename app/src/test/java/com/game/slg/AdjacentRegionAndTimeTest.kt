@@ -20,6 +20,7 @@ import com.game.slg.core.region.RegionUnion
 import com.game.slg.core.region.SeasonClock
 import com.game.slg.core.region.SeasonClockEngine
 import com.game.slg.core.model.TreatyType
+import com.game.slg.ui.DomainTab
 import com.game.slg.ui.MainTab
 import com.game.slg.ui.SlgGameViewModel
 import com.game.slg.ui.SubMenuBadges
@@ -361,7 +362,7 @@ class AdjacentRegionAndTimeTest {
         assertEquals(5, inner.size)
         // 기본 안건 2건이 표결 대기 → 안건 배지
         assertTrue(inner[0] >= 1)
-        val councilBadge = SubMenuBadges.subBadge(state, MainTab.DOMAIN, 5)
+        val councilBadge = SubMenuBadges.subBadge(state, MainTab.DOMAIN, DomainTab.COUNCIL.ordinal)
         assertEquals(inner.sum(), councilBadge)
     }
 

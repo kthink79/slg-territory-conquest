@@ -3,15 +3,16 @@ package com.game.slg.ui
 import com.game.slg.core.model.FacilityType
 
 /**
- * 메인 하단 탭과 화면별 상단 탭 구조.
+ * 메인 하단 탭과 화면별 상단 세그먼트 구조.
  *
- * 사용자 요청: *"SLG 게임이 아직도 글씨가 너무 작아 메뉴를 다 넣을 공간이 없다면
- * 탭을 추가해서라도 조금 더 키워줘."*
+ * 사용자 요청(v0.13.0): *"메뉴를 더 간단하고 직관적으로 — 초보자도 바로 이해하고 조작할 수 있게."*
  *
- * 그래서 메뉴를 한 화면에 우겨넣지 않고 두 층으로 나눈다.
- *  · 하단 탭 5개 — 지도 / 영지 / 영웅 / 작전 / 외교
- *  · 상단 탭 2~7개 — 그 탭 안의 세부 화면 (라벨은 2~4글자)
+ *  · 하단 탭 4개 — 지도 / 영지 / 영웅 / 연방  (한 손 엄지로 4칸)
+ *  · 상단 세그먼트 3~4칸 — 그 탭 안의 큰 화면 (라벨은 2글자)
+ *  · 안쪽 선택 줄 2~5칸 — 세그먼트 하나에 남은 세부 화면
  *
+ * 기존에 흩어져 있던 작전·전과·지역 명부는 **지도(전황)** 탭으로, 흡수·통치·병력·행정은
+ * **연방** 탭으로 모았다. 영지 탭은 내정·기술·의회·승격·사건 5칸으로 줄였다.
  * 탭 라벨은 전부 짧게 두고, 글자 크기는 [SlgType]에서 키운다.
  */
 enum class MainTab(
@@ -26,7 +27,7 @@ enum class MainTab(
     MAP(
         id = "tab_map",
         label = "지도",
-        title = "관할 지도",
+        title = "지도·전황",
         emoji = "🗺",
         accentHex = 0xFF7FA4D6
     ),
@@ -44,48 +45,42 @@ enum class MainTab(
         emoji = "🦸",
         accentHex = 0xFFB39DDB
     ),
-    WAR(
-        id = "tab_war",
-        label = "작전",
-        title = "작전·전장",
-        emoji = "⚔",
-        accentHex = 0xFFE57373
-    ),
-    DIPLOMACY(
-        id = "tab_diplomacy",
-        label = "외교",
-        title = "외교·첩보",
+    FEDERATION(
+        id = "tab_federation",
+        label = "연방",
+        title = "외교·연방",
         emoji = "🤝",
         accentHex = 0xFF81C784
-    ),
-    EMPIRE(
-        id = "tab_empire",
-        label = "영토",
-        title = "영토·흡수",
-        emoji = "🗺",
-        accentHex = 0xFFE2B755
     );
 
     companion object {
         /** 하단 탭 순서 — 지도가 기본 화면 */
-        val bottomOrder: List<MainTab> = listOf(MAP, DOMAIN, HERO, WAR, DIPLOMACY, EMPIRE)
+        val bottomOrder: List<MainTab> = listOf(MAP, DOMAIN, HERO, FEDERATION)
     }
 }
 
-/** 영지 탭 상단 탭 — 내정·지표·시설·절기·기술·의회·승격·사건·행정 */
+/**
+ * 지도 탭 세그먼트 — 지도 / 작전 / 명부 / 전과.
+ * 전쟁·지역 명부는 지도에서 바로 이어지도록 한 탭에 모았다.
+ */
+enum class MapTab(val label: String, val icon: String) {
+    VIEW("지도", "🗺"),
+    OPS("작전", "⚔"),
+    LORDS("명부", "🗡"),
+    REPORT("전과", "📜")
+}
+
+/** 영지 탭 세그먼트 — 내정 / 기술 / 의회 / 승격 / 사건 (기존 9칸에서 5칸으로) */
 enum class DomainTab(val label: String, val icon: String) {
+    /** 내정 안쪽: 내정 · 지표 · 절기 · 시설 */
     HOME("내정", "🏠"),
-    STATS("지표", "📊"),
-    FACILITIES("시설", "🏗"),
-    SEASON("절기", "🌾"),
     TECH("기술", "🔬"),
     COUNCIL("의회", "🏛"),
     PROMOTION("승격", "👑"),
-    EVENTS("사건", "🎭"),
-    ADMIN("행정", "🏢")
+    EVENTS("사건", "🎭")
 }
 
-/** 영웅 탭 상단 탭 — 배치 / 영입 / 비무 */
+/** 영웅 탭 세그먼트 — 배치 / 영입 / 비무 */
 enum class HeroTab(val label: String, val icon: String) {
     PLACE("배치", "🎖"),
     RECRUIT("영입", "🔎"),
@@ -94,30 +89,26 @@ enum class HeroTab(val label: String, val icon: String) {
     TOURNAMENT("비무", "🏆")
 }
 
-/** 작전 탭 상단 탭 */
+/** 연방 탭 세그먼트 — 외교 / 영토 / 행정 */
+enum class FederationTab(val label: String, val icon: String) {
+    /** 외교 안쪽: 조약 · 첩보 · 인재 */
+    DIPLOMACY("외교", "🤝"),
+
+    /** 영토 안쪽: 흡수 · 통치 · 병력 */
+    TERRITORY("영토", "🏳"),
+
+    /** 행정 단위 4단계 — 읍·면·동 → 국가·연방 */
+    ADMIN("행정", "🏢")
+}
+
+/** 작전 화면 안쪽 세그먼트 — 작전 / 전략 / 원칙 */
 enum class WarTab(val label: String, val icon: String) {
     OPS("작전", "⚔"),
     STRATEGY("전략", "🧠"),
-    REGION("지역", "🗺"),
-    REPORT("전과", "📜"),
     DOCTRINE("원칙", "📕")
 }
 
-/** 영토 탭 상단 탭 — 흡수 / 통치 / 병력 */
-enum class EmpireTab(val label: String, val icon: String) {
-    ABSORB("흡수", "🤝"),
-    GOVERN("통치", "🏛"),
-    MANPOWER("병력", "⚔")
-}
-
-/** 외교 탭 상단 탭 */
-enum class DiplomacyTab(val label: String, val icon: String) {
-    TREATY("조약", "📜"),
-    ESPIONAGE("첩보", "🕵"),
-    TALENT("인재", "👤")
-}
-
-/** 기술 계통 탭 — 영지 탭 안 기술 화면의 계통 선택 */
+/** 기술 계통 — 영지 탭 기술 화면 안쪽 */
 enum class TechTab(val branch: String, val label: String, val icon: String) {
     ADMIN("내정", "내정", "🏠"),
     SCIENCE("과학기술", "과학", "🔬"),
@@ -125,15 +116,15 @@ enum class TechTab(val branch: String, val label: String, val icon: String) {
     MILITARY("군사", "군사", "⚔")
 }
 
-/** 영지 화면 안쪽 탭 — TerritoryScreen 이 쓰는 4개 */
+/** 영지 내정 안쪽 — 내정 / 지표 / 절기 / 시설 */
 enum class TerritoryTab(val label: String, val icon: String) {
-    HOME("영지", "🏠"),
+    HOME("내정", "🏠"),
     STATS("지표", "📊"),
     SEASON("절기", "🌾"),
     FACILITIES("시설", "🏗")
 }
 
-/** 의회 화면 안쪽 탭 — 안건 / 연합 / 전쟁 / 긴급 / 리더 */
+/** 의회 화면 안쪽 — 안건 / 연합 / 전쟁 / 긴급 / 리더 */
 enum class CouncilTab(val label: String, val icon: String) {
     BILLS("안건", "📜"),
     COALITION("연합", "🤝"),
@@ -142,74 +133,152 @@ enum class CouncilTab(val label: String, val icon: String) {
     LORDS("리더", "👥")
 }
 
-/** 사건 화면 안쪽 탭 — 유민 / 상인 / 정찰대 */
+/** 사건 화면 안쪽 — 유민 / 상인 / 정찰대 */
 enum class EventTab(val label: String, val icon: String) {
     REFUGEE("유민", "🚪"),
     MERCHANT("상인", "🌙"),
     SCOUT("정찰대", "🛰")
 }
 
-/** 승격 화면 안쪽 탭 — 로드맵 / 조건 / 경로 */
+/** 승격 화면 안쪽 — 로드맵 / 조건 / 경로 */
 enum class PromotionTab(val label: String, val icon: String) {
     ROADMAP("로드맵", "🗺"),
     CONDITIONS("조건", "✅"),
     PATH("경로", "➡")
 }
 
-/** 화면 탭 목록 */
+/** 외교 화면 안쪽 — 조약 / 첩보 / 인재 */
+enum class DiplomacyTab(val label: String, val icon: String) {
+    TREATY("조약", "📜"),
+    ESPIONAGE("첩보", "🕵"),
+    TALENT("인재", "👤")
+}
+
+/** 영토 화면 안쪽 — 흡수 / 통치 / 병력 */
+enum class EmpireTab(val label: String, val icon: String) {
+    ABSORB("흡수", "🤝"),
+    GOVERN("통치", "🏛"),
+    MANPOWER("병력", "⚔")
+}
+
+/** 화면 탭 목록 (세그먼트 + 안쪽 선택 줄) */
 object ScreenTabs {
 
     /** 한 줄에 놓는 탭 수 — 넘치면 다음 줄로 넘긴다 */
     const val PER_ROW = 4
 
     fun labelsOf(tab: MainTab): List<String> = when (tab) {
-        MainTab.MAP -> emptyList()
+        MainTab.MAP -> MapTab.entries.map { it.label }
         MainTab.DOMAIN -> DomainTab.entries.map { it.label }
         MainTab.HERO -> HeroTab.entries.map { it.label }
-        MainTab.WAR -> WarTab.entries.map { it.label }
-        MainTab.DIPLOMACY -> DiplomacyTab.entries.map { it.label }
-        MainTab.EMPIRE -> EmpireTab.entries.map { it.label }
+        MainTab.FEDERATION -> FederationTab.entries.map { it.label }
     }
 
-    /** 탭 라벨 앞에 붙는 아이콘 — "아이콘 + 1~2단어 라벨" 구성 */
+    /** 탭 라벨 앞에 붙는 아이콘 — "아이콘 + 2글자 라벨" 구성 */
     fun iconsOf(tab: MainTab): List<String> = when (tab) {
-        MainTab.MAP -> emptyList()
+        MainTab.MAP -> MapTab.entries.map { it.icon }
         MainTab.DOMAIN -> DomainTab.entries.map { it.icon }
         MainTab.HERO -> HeroTab.entries.map { it.icon }
-        MainTab.WAR -> WarTab.entries.map { it.icon }
-        MainTab.DIPLOMACY -> DiplomacyTab.entries.map { it.icon }
-        MainTab.EMPIRE -> EmpireTab.entries.map { it.icon }
+        MainTab.FEDERATION -> FederationTab.entries.map { it.icon }
     }
 
     fun countOf(tab: MainTab): Int = labelsOf(tab).size
+
+    /**
+     * 세그먼트 하나의 안쪽 선택 줄 개수 — 없으면 0.
+     * 화면 이동(경보·재원 시트)이 정확한 안쪽 화면까지 열 수 있도록 순수 데이터로 둔다.
+     */
+    fun innerCountOf(tab: MainTab, sub: Int): Int = when (tab) {
+        MainTab.MAP -> if (sub == MapTab.OPS.ordinal) WarTab.entries.size else 0
+        MainTab.DOMAIN -> when (DomainTab.entries[sub.coerceIn(0, DomainTab.entries.lastIndex)]) {
+            DomainTab.HOME -> TerritoryTab.entries.size
+            DomainTab.TECH -> TechTab.entries.size
+            DomainTab.COUNCIL -> CouncilTab.entries.size
+            DomainTab.PROMOTION -> PromotionTab.entries.size
+            DomainTab.EVENTS -> EventTab.entries.size
+        }
+        MainTab.HERO -> 0
+        MainTab.FEDERATION -> when (FederationTab.entries[sub.coerceIn(0, FederationTab.entries.lastIndex)]) {
+            FederationTab.DIPLOMACY -> DiplomacyTab.entries.size
+            FederationTab.TERRITORY -> EmpireTab.entries.size
+            FederationTab.ADMIN -> 0
+        }
+    }
+
+    fun innerLabelsOf(tab: MainTab, sub: Int): List<String> = when {
+        innerCountOf(tab, sub) <= 0 -> emptyList()
+        tab == MainTab.MAP -> WarTab.entries.map { it.label }
+        tab == MainTab.DOMAIN -> when (DomainTab.entries[sub]) {
+            DomainTab.HOME -> TerritoryTab.entries.map { it.label }
+            DomainTab.TECH -> TechTab.entries.map { it.label }
+            DomainTab.COUNCIL -> CouncilTab.entries.map { it.label }
+            DomainTab.PROMOTION -> PromotionTab.entries.map { it.label }
+            DomainTab.EVENTS -> EventTab.entries.map { it.label }
+        }
+        else -> when (FederationTab.entries[sub]) {
+            FederationTab.DIPLOMACY -> DiplomacyTab.entries.map { it.label }
+            else -> EmpireTab.entries.map { it.label }
+        }
+    }
+
+    fun innerIconsOf(tab: MainTab, sub: Int): List<String> = when {
+        innerCountOf(tab, sub) <= 0 -> emptyList()
+        tab == MainTab.MAP -> WarTab.entries.map { it.icon }
+        tab == MainTab.DOMAIN -> when (DomainTab.entries[sub]) {
+            DomainTab.HOME -> TerritoryTab.entries.map { it.icon }
+            DomainTab.TECH -> TechTab.entries.map { it.icon }
+            DomainTab.COUNCIL -> CouncilTab.entries.map { it.icon }
+            DomainTab.PROMOTION -> PromotionTab.entries.map { it.icon }
+            DomainTab.EVENTS -> EventTab.entries.map { it.icon }
+        }
+        else -> when (FederationTab.entries[sub]) {
+            FederationTab.DIPLOMACY -> DiplomacyTab.entries.map { it.icon }
+            else -> EmpireTab.entries.map { it.icon }
+        }
+    }
 }
 
 /**
- * 하단 탭 + 상단 탭 선택 상태.
+ * 하단 탭 + 세그먼트 + 안쪽 화면 선택 상태.
  * 화면 없이 JVM에서 검증할 수 있도록 순수 데이터로 둔다.
  */
 data class MainNavigationState(
     val tab: MainTab = MainTab.MAP,
-    val subIndex: Int = 0
+    val subIndex: Int = 0,
+    val innerIndex: Int = 0
 ) {
-    /** 지도 탭이 곧 메인 화면이다 */
-    val isHome: Boolean get() = tab == MainTab.MAP
+    /** 지도 탭의 첫 세그먼트가 곧 메인 화면이다 */
+    val isHome: Boolean get() = tab == MainTab.MAP && subIndex == 0
 
-    /** 열려 있는 탭 (지도 탭이면 null) */
+    /** 열려 있는 탭 (메인 화면이면 null) */
     val openedTab: MainTab? get() = if (isHome) null else tab
 
-    /** 현재 상단 탭 인덱스 (탭이 없는 화면이면 0) */
+    /** 현재 세그먼트 인덱스 (범위 보정) */
     val sub: Int get() = subIndex.coerceIn(0, (ScreenTabs.countOf(tab) - 1).coerceAtLeast(0))
 
-    fun open(next: MainTab, sub: Int = 0): MainNavigationState =
-        if (next == MainTab.MAP) MainNavigationState()
-        else MainNavigationState(
-            tab = next,
-            subIndex = sub.coerceIn(0, (ScreenTabs.countOf(next) - 1).coerceAtLeast(0))
-        )
+    /** 현재 안쪽 화면 인덱스 (안쪽 줄이 없으면 0) */
+    val inner: Int
+        get() = innerIndex.coerceIn(0, (ScreenTabs.innerCountOf(tab, sub) - 1).coerceAtLeast(0))
 
+    fun open(next: MainTab, sub: Int = 0, inner: Int = 0): MainNavigationState {
+        val tabCount = (ScreenTabs.countOf(next) - 1).coerceAtLeast(0)
+        val safeSub = sub.coerceIn(0, tabCount)
+        val innerCount = (ScreenTabs.innerCountOf(next, safeSub) - 1).coerceAtLeast(0)
+        return MainNavigationState(
+            tab = next,
+            subIndex = safeSub,
+            innerIndex = inner.coerceIn(0, innerCount)
+        )
+    }
+
+    /** 세그먼트를 바꾸면 안쪽 화면은 첫 칸으로 돌아간다 */
     fun selectSub(index: Int): MainNavigationState = copy(
-        subIndex = index.coerceIn(0, (ScreenTabs.countOf(tab) - 1).coerceAtLeast(0))
+        subIndex = index.coerceIn(0, (ScreenTabs.countOf(tab) - 1).coerceAtLeast(0)),
+        innerIndex = 0
+    )
+
+    fun selectInner(index: Int): MainNavigationState = copy(
+        innerIndex = index.coerceIn(0, (ScreenTabs.innerCountOf(tab, sub) - 1).coerceAtLeast(0))
     )
 
     /** '‹ 메인' 또는 하단 지도 탭 */
@@ -226,6 +295,9 @@ enum class AlertSeverity(val label: String, val accentHex: Long) {
 /**
  * 메인 화면 경보 1건 — 칩에는 [icon] + [short] 만 보이고,
  * 긴 문장은 📊 정보 패널에서만 보인다.
+ *
+ * [targetSub] 는 세그먼트, [targetInner] 는 그 안쪽 선택 줄의 칸이다.
+ * 둘 다 있으면 경보를 누를 때 정확한 화면이 열린다.
  */
 data class StatusAlert(
     val id: String,
@@ -234,7 +306,8 @@ data class StatusAlert(
     val title: String,
     val severity: AlertSeverity,
     val target: MainTab,
-    val targetSub: Int = 0
+    val targetSub: Int = 0,
+    val targetInner: Int = 0
 )
 
 /**
@@ -254,7 +327,8 @@ object StatusAlertBuilder {
                 title = "이재민 800명 통제선",
                 severity = AlertSeverity.CRITICAL,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.EVENTS.ordinal
+                targetSub = DomainTab.EVENTS.ordinal,
+                targetInner = EventTab.REFUGEE.ordinal
             )
         }
         if (state.eventBChoice == null) {
@@ -264,8 +338,9 @@ object StatusAlertBuilder {
                 short = "무인기 3",
                 title = "무인기 정찰조 출현",
                 severity = AlertSeverity.WARNING,
-                target = MainTab.WAR,
-                targetSub = WarTab.OPS.ordinal
+                target = MainTab.MAP,
+                targetSub = MapTab.OPS.ordinal,
+                targetInner = WarTab.OPS.ordinal
             )
         }
         if (state.eventAChoice == null) {
@@ -276,7 +351,8 @@ object StatusAlertBuilder {
                 title = "물류 상인회 협약",
                 severity = AlertSeverity.WARNING,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.EVENTS.ordinal
+                targetSub = DomainTab.EVENTS.ordinal,
+                targetInner = EventTab.MERCHANT.ordinal
             )
         }
         val pendingBills = state.bills.count { it.passed == null }
@@ -288,7 +364,8 @@ object StatusAlertBuilder {
                 title = "표결 대기 ${pendingBills}건",
                 severity = AlertSeverity.WARNING,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.COUNCIL.ordinal
+                targetSub = DomainTab.COUNCIL.ordinal,
+                targetInner = CouncilTab.BILLS.ordinal
             )
         }
         if (state.nightMeetingChoice == null && state.nightMeetingCandidates.isNotEmpty()) {
@@ -299,8 +376,9 @@ object StatusAlertBuilder {
                 short = "밀회 제안",
                 title = "${prime?.name ?: "의심 인물"} 밀회",
                 severity = AlertSeverity.WARNING,
-                target = MainTab.DIPLOMACY,
-                targetSub = DiplomacyTab.TALENT.ordinal
+                target = MainTab.FEDERATION,
+                targetSub = FederationTab.DIPLOMACY.ordinal,
+                targetInner = DiplomacyTab.TALENT.ordinal
             )
         }
         if (state.isPromotionEligible) {
@@ -322,7 +400,8 @@ object StatusAlertBuilder {
                 title = "보급 ${state.food}석",
                 severity = AlertSeverity.CRITICAL,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.HOME.ordinal
+                targetSub = DomainTab.HOME.ordinal,
+                targetInner = TerritoryTab.HOME.ordinal
             )
         }
         if (state.enemyFood in 1..1500) {
@@ -332,8 +411,8 @@ object StatusAlertBuilder {
                 short = "적 보급",
                 title = "적 보급 ${state.enemyFood}석",
                 severity = AlertSeverity.INFO,
-                target = MainTab.WAR,
-                targetSub = WarTab.OPS.ordinal
+                target = MainTab.MAP,
+                targetSub = MapTab.OPS.ordinal
             )
         }
         if (state.facilities.size < FacilityType.entries.size && state.gold >= 700) {
@@ -344,7 +423,8 @@ object StatusAlertBuilder {
                 title = "시설 건설 가능",
                 severity = AlertSeverity.INFO,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.FACILITIES.ordinal
+                targetSub = DomainTab.HOME.ordinal,
+                targetInner = TerritoryTab.FACILITIES.ordinal
             )
         }
         // 지역 연합이 곧 끝난다 — 외교 화면에서 대비
@@ -355,8 +435,9 @@ object StatusAlertBuilder {
                 short = "연합 ${state.union.remainingTurns}턴",
                 title = "지역 연합이 ${state.union.remainingTurns}턴 뒤 끝납니다",
                 severity = AlertSeverity.WARNING,
-                target = MainTab.DIPLOMACY,
-                targetSub = DiplomacyTab.TREATY.ordinal
+                target = MainTab.FEDERATION,
+                targetSub = FederationTab.DIPLOMACY.ordinal,
+                targetInner = DiplomacyTab.TREATY.ordinal
             )
         }
         // 영입 대기 영웅 — 설득이 끝났으면 고용만 남았다
@@ -386,7 +467,7 @@ object StatusAlertBuilder {
                 targetSub = HeroTab.RECRUIT.ordinal
             )
         }
-        // ── 인접 지역 · 연합 의회 · 긴급 방어 (2026-11-25) ──
+        // ── 인접 지역 · 연합 의회 · 긴급 방어 ──
         val pendingCoalition = state.coalition.pendingCount
         if (pendingCoalition > 0) {
             alerts += StatusAlert(
@@ -396,7 +477,8 @@ object StatusAlertBuilder {
                 title = "지역 리더 연합 공동 작전 안건 ${pendingCoalition}건 표결 대기",
                 severity = AlertSeverity.INFO,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.COUNCIL.ordinal
+                targetSub = DomainTab.COUNCIL.ordinal,
+                targetInner = CouncilTab.COALITION.ordinal
             )
         }
         val emergency = state.emergency
@@ -408,7 +490,8 @@ object StatusAlertBuilder {
                 title = "${emergency.invaderName}의 침공 — 긴급 방어 의회 소집",
                 severity = AlertSeverity.CRITICAL,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.COUNCIL.ordinal
+                targetSub = DomainTab.COUNCIL.ordinal,
+                targetInner = CouncilTab.EMERGENCY.ordinal
             )
         }
         val aidCall = state.openAidCall
@@ -420,7 +503,8 @@ object StatusAlertBuilder {
                 title = aidCall.headline,
                 severity = AlertSeverity.WARNING,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.COUNCIL.ordinal
+                targetSub = DomainTab.COUNCIL.ordinal,
+                targetInner = CouncilTab.EMERGENCY.ordinal
             )
         }
         // 태수 없는 편입 영지
@@ -432,8 +516,9 @@ object StatusAlertBuilder {
                 short = "태수 ${noViceroy}곳",
                 title = "태수 없는 영지 ${noViceroy}곳",
                 severity = AlertSeverity.INFO,
-                target = MainTab.EMPIRE,
-                targetSub = EmpireTab.GOVERN.ordinal
+                target = MainTab.FEDERATION,
+                targetSub = FederationTab.TERRITORY.ordinal,
+                targetInner = EmpireTab.GOVERN.ordinal
             )
         }
         // 정규 병력 상한 도달 — 용병 안내
@@ -444,11 +529,12 @@ object StatusAlertBuilder {
                 short = "상한 도달",
                 title = "정규 병력 상한 ${state.troopCap}명",
                 severity = AlertSeverity.WARNING,
-                target = MainTab.EMPIRE,
-                targetSub = EmpireTab.MANPOWER.ordinal
+                target = MainTab.FEDERATION,
+                targetSub = FederationTab.TERRITORY.ordinal,
+                targetInner = EmpireTab.MANPOWER.ordinal
             )
         }
-        // ── 편입 대기 · 의회 전쟁 안건 (v0.10.0) ──
+        // ── 편입 대기 · 의회 전쟁 안건 ──
         if (state.pendingConquest != null) {
             alerts += StatusAlert(
                 id = "alert_conquest",
@@ -456,8 +542,8 @@ object StatusAlertBuilder {
                 short = "편입 선택",
                 title = state.pendingConquest.headline,
                 severity = AlertSeverity.CRITICAL,
-                target = MainTab.WAR,
-                targetSub = WarTab.REGION.ordinal
+                target = MainTab.MAP,
+                targetSub = MapTab.LORDS.ordinal
             )
         }
         val pendingWar = state.warAgendas.count { it.pending }
@@ -469,7 +555,8 @@ object StatusAlertBuilder {
                 title = "의회 전쟁 안건 ${pendingWar}건 표결 대기",
                 severity = AlertSeverity.WARNING,
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.COUNCIL.ordinal
+                targetSub = DomainTab.COUNCIL.ordinal,
+                targetInner = CouncilTab.WAR.ordinal
             )
         }
         if (state.adminEvaluation.isEligible) {
@@ -479,11 +566,11 @@ object StatusAlertBuilder {
                 short = "행정 승격",
                 title = "${state.adminTier.label} → ${state.adminTier.next?.label ?: "최종"} 승격 가능",
                 severity = AlertSeverity.INFO,
-                target = MainTab.DOMAIN,
-                targetSub = DomainTab.ADMIN.ordinal
+                target = MainTab.FEDERATION,
+                targetSub = FederationTab.ADMIN.ordinal
             )
         }
-        // ── v0.12.0: 절기 이벤트 · 인접 위협 · 비무대회 ──
+        // ── 절기 이벤트 · 인접 위협 · 비무대회 ──
         state.seasonEvent?.let { event ->
             alerts += StatusAlert(
                 id = "alert_season_event",
@@ -495,7 +582,8 @@ object StatusAlertBuilder {
                     else -> AlertSeverity.INFO
                 },
                 target = MainTab.DOMAIN,
-                targetSub = DomainTab.SEASON.ordinal
+                targetSub = DomainTab.HOME.ordinal,
+                targetInner = TerritoryTab.SEASON.ordinal
             )
         }
         val threatSummary = state.adjacentThreats
@@ -510,8 +598,8 @@ object StatusAlertBuilder {
                     com.game.slg.core.map.ThreatLevel.PRESSING -> AlertSeverity.WARNING
                     else -> AlertSeverity.INFO
                 },
-                target = MainTab.WAR,
-                targetSub = WarTab.REGION.ordinal
+                target = MainTab.MAP,
+                targetSub = MapTab.LORDS.ordinal
             )
         }
         if (state.tournament.ready &&
@@ -546,12 +634,19 @@ object MainInfoPanel {
 
     const val BUTTON_LABEL = "📊 정보"
 
-    /** 홈 상단 1줄 — 골드·식량·인구수·병력 (각각 눌러 늘리는 서브 메뉴가 열린다) */
+    /** 홈 상단 1줄 — 골드·식량·병력 (각각 눌러 늘리는 서브 메뉴가 열린다) */
     fun topSummary(state: SlgGameState): List<InfoEntry> = listOf(
         InfoEntry("💰", "골드", "${state.gold}", 0xFFE2B755),
         InfoEntry("🌾", "식량", "${state.food}", 0xFF81C784),
-        InfoEntry("👥", "인구수", "${state.population}", 0xFFEDEAE3),
         InfoEntry("⚔", "병력", "${state.troops}", 0xFF7FA4D6)
+    )
+
+    /** 상단 1줄의 절기 칩 — 날짜·턴을 2글자로 줄인다 (예: "봄") */
+    fun seasonChip(state: SlgGameState): InfoEntry = InfoEntry(
+        icon = "🗓",
+        label = "절기",
+        value = state.seasonName.substringBefore(" ("),
+        toneHex = 0xFF90A4AE
     )
 
     /** 📊 정보 패널 — 지역·리더 정원·지휘 단계·세력 지표 */
@@ -616,18 +711,14 @@ object MainInfoPanel {
 }
 
 /**
- * 하단 탭 배지 → 상단 서브 메뉴 배지 분배.
+ * 하단 탭 배지 → 세그먼트 배지 → 안쪽 선택 줄 배지 분배.
  *
- * 사용자 요청(2026-11-25 07:45): *"하단 탭(영지 3, 작전 1, 외교 1, 영토 1)에 표시되는 숫자 배지가
- * 해당 탭 내부의 상단 서브 메뉴 버튼(내정/지표/시설/절기/기술/의회/승격/사건 등)에도 동일하게
- * 연동·분배되어 어디를 확인해야 하는지 바로 알 수 있게 한다."*
- *
- * 경보 1건은 이미 (탭, 서브) 위치를 알고 있으므로, 그 위치로 숫자를 나눠 주기만 하면 된다.
- * 하단 탭 숫자 = 그 탭 서브 배지의 합 — 두 숫자가 어긋나지 않는다.
+ * 하단 탭 숫자 = 그 탭 세그먼트 배지의 합이고, 세그먼트 숫자 = 그 안쪽 배지의 합이다.
+ * 어느 숫자를 봐도 어디를 눌러야 하는지 바로 알 수 있다.
  */
 object SubMenuBadges {
 
-    /** 탭의 서브 메뉴별 배지 수 (서브 탭이 없으면 빈 목록) */
+    /** 탭의 세그먼트별 배지 수 (세그먼트가 없으면 빈 목록) */
     fun countsOf(state: SlgGameState, tab: MainTab): List<Int> {
         val count = ScreenTabs.countOf(tab)
         if (count <= 0) return emptyList()
@@ -635,7 +726,7 @@ object SubMenuBadges {
         return List(count) { sub -> alerts.count { it.targetSub == sub } }
     }
 
-    /** 하단 탭 배지 — 그 탭의 모든 상단 서브 배지 합 */
+    /** 하단 탭 배지 — 그 탭의 모든 세그먼트 배지 합 */
     fun tabBadge(state: SlgGameState, tab: MainTab): Int {
         val counts = countsOf(state, tab)
         return if (counts.isEmpty()) {
@@ -645,21 +736,21 @@ object SubMenuBadges {
         }
     }
 
-    /** 상단 서브 메뉴 배지 하나 */
+    /** 세그먼트 배지 하나 */
     fun subBadge(state: SlgGameState, tab: MainTab, sub: Int): Int =
         countsOf(state, tab).getOrElse(sub) { 0 }
 
-    /** 의회 안쪽 탭(안건·연합·전쟁·긴급·리더) 배지 — 3단 분배 */
-    fun councilInnerCounts(state: SlgGameState): List<Int> {
+    /** 세그먼트 안쪽 선택 줄의 배지 — 경보의 targetInner로 나눈다 */
+    fun innerCountsOf(state: SlgGameState, tab: MainTab, sub: Int): List<Int> {
+        val count = ScreenTabs.innerCountOf(tab, sub)
+        if (count <= 0) return emptyList()
         val alerts = StatusAlertBuilder.build(state).filter {
-            it.target == MainTab.DOMAIN && it.targetSub == DomainTab.COUNCIL.ordinal
+            it.target == tab && it.targetSub == sub
         }
-        return listOf(
-            alerts.count { it.id == "alert_bills" },
-            alerts.count { it.id == "alert_coalition" },
-            alerts.count { it.id == "alert_war_agenda" },
-            alerts.count { it.id == "alert_emergency" || it.id == "alert_aid_call" },
-            0
-        )
+        return List(count) { inner -> alerts.count { it.targetInner == inner } }
     }
+
+    /** 의회 안쪽 탭(안건·연합·전쟁·긴급·리더) 배지 — 3단 분배 */
+    fun councilInnerCounts(state: SlgGameState): List<Int> =
+        innerCountsOf(state, MainTab.DOMAIN, DomainTab.COUNCIL.ordinal)
 }

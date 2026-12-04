@@ -16,7 +16,7 @@ import com.game.slg.core.region.ConquestEngine
 import com.game.slg.core.region.ConquestRecord
 import com.game.slg.core.region.WarAgendaEngine
 import com.game.slg.core.region.WarTargetKind
-import com.game.slg.ui.DomainTab
+import com.game.slg.ui.FederationTab
 import com.game.slg.ui.MainTab
 import com.game.slg.ui.SlgGameViewModel
 import org.junit.Assert.assertEquals
@@ -432,9 +432,10 @@ class VassalConquestGovernanceTest {
         // 조건이 모자라면 승격되지 않는다
         vm.promoteAdminTier()
         assertEquals(AdminTier.DONG, vm.uiState.value.adminTier)
-        // 행정 탭이 영지 화면에 있다
-        vm.openTab(MainTab.DOMAIN, DomainTab.ADMIN.ordinal)
-        assertEquals(DomainTab.ADMIN.ordinal, vm.navigation.value.sub)
+        // 행정 탭이 연방 탭에 있다 (v0.13.0 — 외교·연방)
+        vm.openTab(MainTab.FEDERATION, FederationTab.ADMIN.ordinal)
+        assertEquals(MainTab.FEDERATION, vm.navigation.value.tab)
+        assertEquals(FederationTab.ADMIN.ordinal, vm.navigation.value.sub)
     }
 
     @Test

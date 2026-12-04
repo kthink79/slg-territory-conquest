@@ -5,14 +5,17 @@ import com.game.slg.ui.CouncilTab
 import com.game.slg.ui.DiplomacyTab
 import com.game.slg.ui.DomainTab
 import com.game.slg.ui.EventTab
+import com.game.slg.ui.FederationTab
 import com.game.slg.ui.HeroTab
 import com.game.slg.ui.HomeLayout
 import com.game.slg.ui.MainInfoPanel
 import com.game.slg.ui.MainNavigationState
 import com.game.slg.ui.MainTab
+import com.game.slg.ui.MapTab
 import com.game.slg.ui.PromotionTab
 import com.game.slg.ui.ScreenTabs
 import com.game.slg.ui.SlgGameViewModel
+import com.game.slg.ui.SubMenuBadges
 import com.game.slg.ui.StatusAlertBuilder
 import com.game.slg.ui.TechTab
 import com.game.slg.ui.TerritoryTab
@@ -40,7 +43,7 @@ class MainUiNavigationTest {
     }
 
     @Test
-    fun `하단 탭 6개가 모두 화면을 연다`() {
+    fun `하단 탭 4개가 모두 화면을 연다`() {
         MainTab.bottomOrder.filter { it != MainTab.MAP }.forEach { tab ->
             val opened = MainNavigationState().open(tab)
 
@@ -48,13 +51,18 @@ class MainUiNavigationTest {
             assertEquals(tab, opened.openedTab)
             assertEquals(0, opened.sub)
         }
-        assertEquals(6, MainTab.bottomOrder.size)
+        assertEquals(4, MainTab.bottomOrder.size)
+        assertEquals(
+            listOf(MainTab.MAP, MainTab.DOMAIN, MainTab.HERO, MainTab.FEDERATION),
+            MainTab.bottomOrder
+        )
     }
 
     @Test
     fun `지도로 돌아오기`() {
-        val opened = MainNavigationState().open(MainTab.WAR, WarTab.REPORT.ordinal)
-        assertEquals(WarTab.REPORT.ordinal, opened.sub)
+        val opened = MainNavigationState().open(MainTab.MAP, MapTab.REPORT.ordinal)
+        assertEquals(MapTab.REPORT.ordinal, opened.sub)
+        assertFalse(opened.isHome)
 
         val back = opened.back()
         assertTrue(back.isHome)
@@ -72,24 +80,56 @@ class MainUiNavigationTest {
     }
 
     @Test
-    fun `상단 탭은 화면마다 2~8개이고 라벨은 4글자 이하다`() {
-        MainTab.entries.filter { it != MainTab.MAP }.forEach { tab ->
+    fun `세그먼트는 화면마다 3~5개이고 라벨은 2글자다`() {
+        MainTab.entries.forEach { tab ->
             val tabs = ScreenTabs.labelsOf(tab)
-            assertTrue("$tab 탭이 없다", tabs.isNotEmpty())
-            assertTrue("$tab 탭이 9개를 넘는다", tabs.size <= 9)
-            assertTrue("$tab 탭 라벨이 길다", tabs.all { it.length <= 4 })
-            assertEquals("$tab 탭 중복", tabs.size, tabs.distinct().size)
+            assertTrue("$tab 세그먼트가 없다", tabs.size in 3..5)
+            assertTrue("$tab 세그먼트 라벨이 길다", tabs.all { it.length <= 2 })
+            assertEquals("$tab 세그먼트 중복", tabs.size, tabs.distinct().size)
+            assertEquals(tabs.size, ScreenTabs.iconsOf(tab).size)
         }
-        assertEquals(emptyList<String>(), ScreenTabs.labelsOf(MainTab.MAP))
     }
 
     @Test
-    fun `영지 탭은 9개 상단 탭으로 나뉜다`() {
+    fun `지도 탭은 지도·작전·명부·전과 네 칸이다`() {
         assertEquals(
-            listOf("내정", "지표", "시설", "절기", "기술", "의회", "승격", "사건", "행정"),
+            listOf("지도", "작전", "명부", "전과"),
+            ScreenTabs.labelsOf(MainTab.MAP)
+        )
+        // 지도 탭의 첫 칸이 메인 화면이고, 나머지 칸은 별도 화면을 연다
+        assertTrue(MainNavigationState().open(MainTab.MAP, MapTab.VIEW.ordinal).isHome)
+        assertFalse(MainNavigationState().open(MainTab.MAP, MapTab.OPS.ordinal).isHome)
+    }
+
+    @Test
+    fun `영지 탭은 5개 세그먼트로 나뉜다`() {
+        assertEquals(
+            listOf("내정", "기술", "의회", "승격", "사건"),
             DomainTab.entries.map { it.label }
         )
-        assertEquals(9, ScreenTabs.labelsOf(MainTab.DOMAIN).size)
+        assertEquals(5, ScreenTabs.labelsOf(MainTab.DOMAIN).size)
+    }
+
+    @Test
+    fun `연방 탭은 외교·영토·행정 세 칸으로 흩어진 화면을 받는다`() {
+        assertEquals(
+            listOf("외교", "영토", "행정"),
+            ScreenTabs.labelsOf(MainTab.FEDERATION)
+        )
+        // 외교 안쪽 3 · 영토 안쪽 3 · 행정은 안쪽 줄 없음
+        assertEquals(3, ScreenTabs.innerCountOf(MainTab.FEDERATION, FederationTab.DIPLOMACY.ordinal))
+        assertEquals(3, ScreenTabs.innerCountOf(MainTab.FEDERATION, FederationTab.TERRITORY.ordinal))
+        assertEquals(0, ScreenTabs.innerCountOf(MainTab.FEDERATION, FederationTab.ADMIN.ordinal))
+    }
+
+    @Test
+    fun `세그먼트 안쪽 선택 줄은 필요한 화면에만 있다`() {
+        assertEquals(4, ScreenTabs.innerCountOf(MainTab.DOMAIN, DomainTab.HOME.ordinal))
+        assertEquals(4, ScreenTabs.innerCountOf(MainTab.DOMAIN, DomainTab.TECH.ordinal))
+        assertEquals(5, ScreenTabs.innerCountOf(MainTab.DOMAIN, DomainTab.COUNCIL.ordinal))
+        assertEquals(3, ScreenTabs.innerCountOf(MainTab.MAP, MapTab.OPS.ordinal))
+        assertEquals(0, ScreenTabs.innerCountOf(MainTab.MAP, MapTab.LORDS.ordinal))
+        assertEquals(0, ScreenTabs.innerCountOf(MainTab.HERO, HeroTab.PLACE.ordinal))
     }
 
     @Test
@@ -97,11 +137,40 @@ class MainUiNavigationTest {
         assertEquals(listOf("유민", "상인", "정찰대"), EventTab.entries.map { it.label })
         assertEquals(4, TerritoryTab.entries.size)
         assertEquals(listOf("안건", "연합", "전쟁", "긴급", "리더"), CouncilTab.entries.map { it.label })
-        assertEquals(5, WarTab.entries.size)
+        assertEquals(3, WarTab.entries.size)
         assertEquals(3, com.game.slg.ui.EmpireTab.entries.size)
         assertEquals(3, DiplomacyTab.entries.size)
         assertEquals(3, PromotionTab.entries.size)
         assertEquals(3, HeroTab.entries.size)
+        assertEquals(4, MapTab.entries.size)
+        assertEquals(3, com.game.slg.ui.FederationTab.entries.size)
+    }
+
+    @Test
+    fun `세그먼트를 바꾸면 안쪽 화면은 첫 칸으로 돌아간다`() {
+        val deep = MainNavigationState().open(
+            MainTab.DOMAIN,
+            DomainTab.COUNCIL.ordinal,
+            CouncilTab.EMERGENCY.ordinal
+        )
+        assertEquals(CouncilTab.EMERGENCY.ordinal, deep.inner)
+
+        val moved = deep.selectSub(DomainTab.TECH.ordinal)
+
+        assertEquals(DomainTab.TECH.ordinal, moved.sub)
+        assertEquals(0, moved.inner)
+        assertEquals(TechTab.entries.first().label, ScreenTabs.innerLabelsOf(MainTab.DOMAIN, moved.sub).first())
+    }
+
+    @Test
+    fun `안쪽 화면 인덱스는 범위를 벗어나지 않는다`() {
+        val opened = MainNavigationState().open(
+            MainTab.DOMAIN,
+            DomainTab.COUNCIL.ordinal,
+            inner = 99
+        )
+
+        assertEquals(CouncilTab.entries.lastIndex, opened.inner)
     }
 
     @Test
@@ -258,8 +327,8 @@ class MainUiNavigationTest {
 
     @Test
     fun `지도 탭이 화면 절반 이상을 차지한다`() {
-        // 360×800dp 기준: 상단 56 + 상태 120 + 하단 탭 76 을 빼면 지도가 남는다
-        assertEquals(548, HomeLayout.mapHeight(800))
+        // 360×800dp 기준: 상단 56 + 세그먼트 50 + 상태 120 + 하단 탭 80 을 빼면 지도가 남는다
+        assertEquals(494, HomeLayout.mapHeight(800))
         assertTrue(HomeLayout.mapHeight(800) > 800 / 2)
         assertTrue(HomeLayout.mapHeight(640) >= 320)
         assertEquals(0, HomeLayout.mapHeight(120))
@@ -276,19 +345,89 @@ class MainUiNavigationTest {
     }
 
     @Test
-    fun `상단 1줄은 재원 4종만 보여 주고 상세 정보는 정보 패널로 간다`() {
+    fun `상단 1줄은 재원 3종과 절기 칩만 보여 준다`() {
         val state = SlgGameViewModel().uiState.value
         val top = MainInfoPanel.topSummary(state)
+        val season = MainInfoPanel.seasonChip(state)
         val detail = MainInfoPanel.detailRows(state)
 
-        assertEquals(4, top.size)
-        assertEquals(listOf("골드", "식량", "인구수", "병력"), top.map { it.label })
+        assertEquals(3, top.size)
+        assertEquals(listOf("골드", "식량", "병력"), top.map { it.label })
         assertTrue(top.all { it.value.length <= 7 })
+        assertEquals("🗓", season.icon)
+        assertEquals("봄", season.value)
+        // 인구는 상단에서 빼고 정보 패널에 둔다
+        assertTrue(detail.any { it.label == "인구" })
         assertTrue(detail.size >= 7)
         assertTrue(detail.all { it.label.length <= 3 })
         assertEquals(MainInfoPanel.BUTTON_LABEL, "📊 정보")
         assertEquals(StatusAlertBuilder.build(state).size, MainInfoPanel.alertCount(state))
         assertTrue(MainInfoPanel.hasUrgentAlert(state))
+    }
+
+    @Test
+    fun `경보는 세그먼트와 안쪽 화면까지 정확히 가리킨다`() {
+        val state = SlgGameViewModel().uiState.value
+        val alerts = StatusAlertBuilder.build(state)
+
+        val bills = alerts.first { it.id == "alert_bills" }
+        assertEquals(MainTab.DOMAIN, bills.target)
+        assertEquals(DomainTab.COUNCIL.ordinal, bills.targetSub)
+        assertEquals(CouncilTab.BILLS.ordinal, bills.targetInner)
+
+        val refugee = alerts.first { it.id == "alert_refugee" }
+        assertEquals(DomainTab.EVENTS.ordinal, refugee.targetSub)
+        assertEquals(EventTab.REFUGEE.ordinal, refugee.targetInner)
+
+        // 모든 경보의 (탭, 세그먼트, 안쪽) 자리가 실제로 존재한다
+        alerts.forEach { alert ->
+            assertTrue(
+                "${alert.id} 세그먼트 범위 밖",
+                alert.targetSub in 0 until ScreenTabs.countOf(alert.target)
+            )
+            val inner = ScreenTabs.innerCountOf(alert.target, alert.targetSub)
+            if (inner == 0) {
+                assertEquals("${alert.id} 안쪽 칸이 없다", 0, alert.targetInner)
+            } else {
+                assertTrue("${alert.id} 안쪽 범위 밖", alert.targetInner in 0 until inner)
+            }
+        }
+    }
+
+    @Test
+    fun `하단 배지와 세그먼트 배지와 안쪽 배지가 서로 맞는다`() {
+        val vm = SlgGameViewModel()
+        vm.chooseLord(vm.uiState.value.lords.first().id)
+        val state = vm.uiState.value
+
+        MainTab.entries.forEach { tab ->
+            val segments = SubMenuBadges.countsOf(state, tab)
+            assertEquals("$tab 하단 배지", segments.sum(), SubMenuBadges.tabBadge(state, tab))
+            segments.forEachIndexed { sub, count ->
+                val inner = SubMenuBadges.innerCountsOf(state, tab, sub)
+                if (inner.isNotEmpty()) {
+                    assertEquals("$tab/$sub 안쪽 배지 합", count, inner.sum())
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `뷰모델은 안쪽 화면까지 열고 옮긴다`() {
+        val vm = SlgGameViewModel()
+
+        vm.openTab(MainTab.DOMAIN, DomainTab.COUNCIL.ordinal, CouncilTab.EMERGENCY.ordinal)
+        assertEquals(MainTab.DOMAIN, vm.navigation.value.tab)
+        assertEquals(DomainTab.COUNCIL.ordinal, vm.navigation.value.sub)
+        assertEquals(CouncilTab.EMERGENCY.ordinal, vm.navigation.value.inner)
+
+        vm.selectInnerTab(CouncilTab.WAR.ordinal)
+        assertEquals(CouncilTab.WAR.ordinal, vm.navigation.value.inner)
+
+        vm.openTab(MainTab.MAP, MapTab.LORDS.ordinal)
+        assertEquals(MainTab.MAP, vm.navigation.value.tab)
+        assertEquals(MapTab.LORDS.ordinal, vm.navigation.value.sub)
+        assertEquals(0, vm.navigation.value.inner)
     }
 
     @Test

@@ -29,8 +29,10 @@ import com.game.slg.core.engine.StrategyBattleEngine
 import com.game.slg.core.engine.WeaponTech
 
 /**
- * 서브 메뉴 「전장·전략」 — 탭 3개: 작전 / 전과 / 원칙.
+ * 지도 탭 「작전」 — 안쪽 3개: 작전 / 전략 / 원칙, 그리고 전과 화면.
  * 현대 병과(기동보병·기갑·화력·드론·방공·특수전) 작전만 남겼다.
+ *
+ * @param reportOnly true 면 전과(작전 보고)만 그린다 — 지도 탭 「전과」 세그먼트가 쓴다.
  */
 @Composable
 fun WarScreen(
@@ -38,14 +40,17 @@ fun WarScreen(
     onRunOperation: (String) -> Unit,
     tabIndex: Int = 0,
     onSelectStrategy: (BattleStrategy) -> Unit = {},
-    onResearchTech: (WeaponTech) -> Unit = {}
+    onResearchTech: (WeaponTech) -> Unit = {},
+    reportOnly: Boolean = false
 ) {
     SlgScreenFrame {
+        if (reportOnly) {
+            WarReport(state)
+            return@SlgScreenFrame
+        }
         when (WarTab.entries[tabIndex.coerceIn(0, WarTab.entries.lastIndex)]) {
             WarTab.OPS -> WarOperations(state, onRunOperation)
             WarTab.STRATEGY -> WarStrategyPanel(state, onSelectStrategy, onResearchTech)
-            WarTab.REGION -> WarOperations(state, onRunOperation)
-            WarTab.REPORT -> WarReport(state)
             WarTab.DOCTRINE -> WarDoctrine()
         }
     }

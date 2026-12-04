@@ -32,7 +32,8 @@ data class SlgLocalNotification(
     val body: String,
     /** 알림을 누르면 열 화면 */
     val targetTab: MainTab = MainTab.MAP,
-    val targetSub: Int = 0
+    val targetSub: Int = 0,
+    val targetInner: Int = 0
 )
 
 class SlgNotifier(private val context: Context) {
@@ -76,6 +77,7 @@ class SlgNotifier(private val context: Context) {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             putExtra(EXTRA_TARGET_TAB, notification.targetTab.name)
             putExtra(EXTRA_TARGET_SUB, notification.targetSub)
+            putExtra(EXTRA_TARGET_INNER, notification.targetInner)
         }
         val pending = PendingIntent.getActivity(
             context,
@@ -105,5 +107,6 @@ class SlgNotifier(private val context: Context) {
         const val CHANNEL_RAID = "slg_raid"
         const val EXTRA_TARGET_TAB = "slg_target_tab"
         const val EXTRA_TARGET_SUB = "slg_target_sub"
+        const val EXTRA_TARGET_INNER = "slg_target_inner"
     }
 }

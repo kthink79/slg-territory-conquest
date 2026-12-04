@@ -103,7 +103,9 @@ class MainActivity : ComponentActivity() {
         val tabName = intent?.getStringExtra(SlgNotifier.EXTRA_TARGET_TAB) ?: return
         val tab = MainTab.entries.firstOrNull { it.name == tabName } ?: return
         val sub = intent.getIntExtra(SlgNotifier.EXTRA_TARGET_SUB, 0)
-        if (tab != MainTab.MAP) gameViewModel.openTab(tab, sub)
+        val inner = intent.getIntExtra(SlgNotifier.EXTRA_TARGET_INNER, 0)
+        // 지도 탭의 첫 칸이 메인 화면이다 — 다른 칸(작전·명부·전과)이면 연다
+        if (tab != MainTab.MAP || sub != 0) gameViewModel.openTab(tab, sub, inner)
     }
 }
 
@@ -139,9 +141,9 @@ fun SlgApp(viewModel: SlgGameViewModel, notifier: SlgNotifier? = null) {
     BackHandler(enabled = !infoOpen && state.adjacentSheet == null && state.regionDetailCode != null) {
         viewModel.closeRegionDetail()
     }
-    // 상세 탭에서 뒤로가기 → 지도
+    // 상세 탭에서 뒤로가기 → 안쪽 화면 → 세그먼트 첫 칸 → 지도
     BackHandler(enabled = !infoOpen && state.stage == GameStage.PLAY && !navigation.isHome) {
-        viewModel.backToMain()
+        if (navigation.inner > 0) viewModel.selectInnerTab(0) else viewModel.backToMain()
     }
     // 리더 선택에서 뒤로가기 → 지역 선택
     BackHandler(enabled = !infoOpen && state.stage == GameStage.LORD_SELECT) {
@@ -270,7 +272,7 @@ private fun PlaySurface(
                     viewport = mapViewport,
                     onViewportChange = onViewportChange,
                     onSelectTerritory = { viewModel.selectTerritory(it) },
-                    onOpenTab = { tab, sub -> viewModel.openTab(tab, sub) },
+                    onOpenTab = { tab, sub, inner -> viewModel.openTab(tab, sub, inner) },
                     onAdvanceSeason = { viewModel.advanceSeason() },
                     onOpenInfo = { onInfoOpenChange(true) },
                     onDismissLevelUp = { viewModel.dismissLevelUp() },
@@ -330,7 +332,7 @@ private fun PlaySurface(
         SlgInfoOverlay(
             state = state,
             onClose = { onInfoOpenChange(false) },
-            onOpenTab = { tab, sub -> viewModel.openTab(tab, sub) },
+            onOpenTab = { tab, sub, inner -> viewModel.openTab(tab, sub, inner) },
             onReplayIntro = { viewModel.replayIntro() },
             onRestart = { viewModel.restartCampaign() }
         )

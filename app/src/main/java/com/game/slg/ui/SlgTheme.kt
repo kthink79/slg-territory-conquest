@@ -151,8 +151,12 @@ fun SlgTabBar(
     onSelect: (Int) -> Unit
 ) {
     if (tabs.isEmpty()) return
-    // 탭이 9개를 넘으면 한 줄 5칸으로 묶어 줄 수를 늘리지 않는다(종스크롤 최소화)
-    val perRow = if (tabs.size > 8) 5 else 4
+    // 세그먼트는 한 줄에 다 놓는다(3~5칸). 9칸을 넘는 옛 구성만 두 줄로 나눈다.
+    val perRow = when {
+        tabs.size <= 5 -> tabs.size
+        tabs.size > 8 -> 5
+        else -> 4
+    }
     Column(
         modifier = modifier
             .fillMaxWidth()
@@ -235,8 +239,8 @@ fun SlgTabBar(
 }
 
 /**
- * 하단 메인 탭 바 — 지도 · 영지 · 영웅 · 작전 · 외교.
- * 큰 이모지 + 큰 글씨로 엄지 하나로 오가게 한다.
+ * 하단 메인 탭 바 — 지도 · 영지 · 영웅 · 연방.
+ * 탭을 4칸으로 줄인 만큼 이모지와 글씨를 더 키우고 터치 영역을 넓혔다.
  */
 @Composable
 fun SlgBottomNav(
@@ -249,8 +253,8 @@ fun SlgBottomNav(
         modifier = modifier
             .fillMaxWidth()
             .background(Color(0xFF0B0E13))
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+            .padding(horizontal = 7.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         MainTab.bottomOrder.forEach { tab ->
@@ -260,26 +264,26 @@ fun SlgBottomNav(
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(14.dp))
                     .background(if (active) accent.copy(alpha = 0.18f) else SlgColors.Surface)
                     .border(
                         1.dp,
                         if (active) accent.copy(alpha = 0.75f) else SlgColors.Line.copy(alpha = 0.6f),
-                        RoundedCornerShape(12.dp)
+                        RoundedCornerShape(14.dp)
                     )
                     .clickable { onSelect(tab) }
-                    .padding(vertical = 7.dp)
+                    .padding(vertical = 8.dp)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(tab.emoji, fontSize = 21.sp)
+                    Text(tab.emoji, fontSize = 24.sp)
                     Text(
                         tab.label,
                         color = if (active) accent else SlgColors.Muted,
-                        fontSize = if (MainTab.bottomOrder.size >= 6) SlgType.MICRO else SlgType.BODY_SMALL,
+                        fontSize = SlgType.BODY,
                         fontWeight = if (active) FontWeight.ExtraBold else FontWeight.SemiBold,
                         maxLines = 1
                     )
@@ -289,13 +293,13 @@ fun SlgBottomNav(
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(4.dp)
-                            .size(18.dp)
+                            .size(19.dp)
                             .clip(CircleShape)
                             .background(SlgColors.Danger),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            "$badge",
+                            if (badge > 9) "9+" else "$badge",
                             color = Color(0xFF10131A),
                             fontSize = SlgType.MICRO,
                             fontWeight = FontWeight.ExtraBold

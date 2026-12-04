@@ -1451,12 +1451,18 @@ class SlgGameViewModel(
         _uiState.update { s -> s.copy(regionDetailCode = null) }
     }
 
-    fun openTab(tab: MainTab, sub: Int = 0) {
-        _navigation.update { it.open(tab, sub) }
+    /** 화면 이동 — 탭 · 세그먼트 · 안쪽 화면까지 지정한다 */
+    fun openTab(tab: MainTab, sub: Int = 0, inner: Int = 0) {
+        _navigation.update { it.open(tab, sub, inner) }
     }
 
     fun selectSubTab(index: Int) {
         _navigation.update { it.selectSub(index) }
+    }
+
+    /** 세그먼트 안쪽 선택 줄 이동 (기술 계통 · 의회 안건 · 외교 조약 등) */
+    fun selectInnerTab(index: Int) {
+        _navigation.update { it.selectInner(index) }
     }
 
     fun backToMain() {
@@ -1512,7 +1518,8 @@ class SlgGameViewModel(
                 body = "${emergency.regionName} 외곽이 습격받았습니다." +
                     " 병력 ${"%,d".format(emergency.troopsLost)}명 손실 — 긴급 방어 의회가 열렸습니다.",
                 targetTab = MainTab.DOMAIN,
-                targetSub = DomainTab.COUNCIL.ordinal
+                targetSub = DomainTab.COUNCIL.ordinal,
+                targetInner = CouncilTab.EMERGENCY.ordinal
             )
         }
         if (seasons <= 0) return null
@@ -1525,7 +1532,8 @@ class SlgGameViewModel(
             body = "${after.seasonName.substringBefore(" (")} · 자금 ${"%,d".format(after.gold)}G · " +
                 "식량 ${"%,d".format(after.food)}석 · 병력 ${after.troops}명 — 확인하고 다음 절기를 정하세요.",
             targetTab = MainTab.DOMAIN,
-            targetSub = DomainTab.SEASON.ordinal
+            targetSub = DomainTab.HOME.ordinal,
+            targetInner = TerritoryTab.SEASON.ordinal
         )
     }
 
@@ -4355,9 +4363,9 @@ class SlgGameViewModel(
             ?: return
         when (action.kind) {
             BoostKind.NAVIGATE -> {
-                val (tab, sub) = boostTargetOf(action.target)
+                val (tab, sub, inner) = boostTargetOf(action.target)
                 _uiState.update { it.copy(resourceMessage = null) }
-                openTab(tab, sub)
+                openTab(tab, sub, inner)
             }
 
             BoostKind.SEASON -> {
@@ -4414,18 +4422,22 @@ class SlgGameViewModel(
         }
     }
 
-    /** 재원 증가 방법 → 화면 이동 대상 */
-    private fun boostTargetOf(target: BoostTarget?): Pair<MainTab, Int> = when (target) {
-        BoostTarget.TECH -> MainTab.DOMAIN to DomainTab.TECH.ordinal
-        BoostTarget.HERO_PLACE -> MainTab.HERO to HeroTab.PLACE.ordinal
-        BoostTarget.HERO_RECRUIT -> MainTab.HERO to HeroTab.RECRUIT.ordinal
-        BoostTarget.FACILITIES -> MainTab.DOMAIN to DomainTab.FACILITIES.ordinal
-        BoostTarget.EVENTS -> MainTab.DOMAIN to DomainTab.EVENTS.ordinal
-        BoostTarget.COUNCIL -> MainTab.DOMAIN to DomainTab.COUNCIL.ordinal
-        BoostTarget.PROMOTION -> MainTab.DOMAIN to DomainTab.PROMOTION.ordinal
-        BoostTarget.SEASON_VIEW -> MainTab.DOMAIN to DomainTab.SEASON.ordinal
-        BoostTarget.WAR_OPS -> MainTab.WAR to WarTab.OPS.ordinal
-        null -> MainTab.MAP to 0
+    /** 재원 증가 방법 → 화면 이동 대상 (탭 · 세그먼트 · 안쪽 화면) */
+    private fun boostTargetOf(target: BoostTarget?): Triple<MainTab, Int, Int> = when (target) {
+        BoostTarget.TECH -> Triple(MainTab.DOMAIN, DomainTab.TECH.ordinal, TechTab.ADMIN.ordinal)
+        BoostTarget.HERO_PLACE -> Triple(MainTab.HERO, HeroTab.PLACE.ordinal, 0)
+        BoostTarget.HERO_RECRUIT -> Triple(MainTab.HERO, HeroTab.RECRUIT.ordinal, 0)
+        BoostTarget.FACILITIES ->
+            Triple(MainTab.DOMAIN, DomainTab.HOME.ordinal, TerritoryTab.FACILITIES.ordinal)
+        BoostTarget.EVENTS ->
+            Triple(MainTab.DOMAIN, DomainTab.EVENTS.ordinal, EventTab.REFUGEE.ordinal)
+        BoostTarget.COUNCIL ->
+            Triple(MainTab.DOMAIN, DomainTab.COUNCIL.ordinal, CouncilTab.BILLS.ordinal)
+        BoostTarget.PROMOTION -> Triple(MainTab.DOMAIN, DomainTab.PROMOTION.ordinal, 0)
+        BoostTarget.SEASON_VIEW ->
+            Triple(MainTab.DOMAIN, DomainTab.HOME.ordinal, TerritoryTab.SEASON.ordinal)
+        BoostTarget.WAR_OPS -> Triple(MainTab.MAP, MapTab.OPS.ordinal, WarTab.OPS.ordinal)
+        null -> Triple(MainTab.MAP, MapTab.VIEW.ordinal, 0)
     }
 
     /** 재원 시트 숫자 표기 */

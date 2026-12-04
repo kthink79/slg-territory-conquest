@@ -7,6 +7,7 @@ import com.game.slg.core.economy.ResourceBoosts
 import com.game.slg.core.economy.ResourceKind
 import com.game.slg.core.model.FacilityType
 import com.game.slg.ui.DomainTab
+import com.game.slg.ui.TechTab
 import com.game.slg.ui.MainTab
 import com.game.slg.ui.SlgGameViewModel
 import org.junit.Assert.assertEquals
@@ -257,6 +258,7 @@ class ResourceEconomyTest {
 
         assertEquals(MainTab.DOMAIN, vm.navigation.value.tab)
         assertEquals(DomainTab.TECH.ordinal, vm.navigation.value.sub)
+        assertEquals(TechTab.ADMIN.ordinal, vm.navigation.value.inner)
     }
 
     @Test

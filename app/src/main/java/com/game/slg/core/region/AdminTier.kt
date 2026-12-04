@@ -94,6 +94,7 @@ enum class AdminActionKind { NAVIGATE, EFFECT }
  * 행정 단계별 관리 메뉴 1개.
  * @param tier 이 메뉴가 열리는 최소 단위
  * @param targetTabId 화면 이동 메뉴일 때 열 탭 (ui.MainTab.name)
+ * @param targetSub 그 탭의 세그먼트, @param targetInner 세그먼트 안쪽 화면 (v0.13.0)
  */
 enum class AdminMenu(
     val id: String,
@@ -104,22 +105,23 @@ enum class AdminMenu(
     val kind: AdminActionKind,
     val targetTabId: String? = null,
     val targetSub: Int = 0,
+    val targetInner: Int = 0,
     val cost: Int = 0
 ) {
     // ── 1단계 · 읍·면·동 ──────────────────────────────────────────
-    BASE("base", "기본 거점", "🏯", AdminTier.DONG, "내 거점 운영", AdminActionKind.NAVIGATE, "DOMAIN", 0),
-    ADJACENT_WAR("adjacent_war", "인접 전투", "⚔", AdminTier.DONG, "인접 지역 교전", AdminActionKind.NAVIGATE, "WAR", 0),
-    DIPLOMACY("diplomacy", "외교", "🤝", AdminTier.DONG, "조약·협상", AdminActionKind.NAVIGATE, "DIPLOMACY", 0),
-    CONSTRUCTION("construction", "공작", "🧠", AdminTier.DONG, "보급 차단·여론전·정찰", AdminActionKind.NAVIGATE, "WAR", 1),
-    VICEROY("viceroy", "태수 일임", "🎖", AdminTier.DONG, "영웅에게 통치 위임", AdminActionKind.NAVIGATE, "EMPIRE", 1),
-    TAX_SECURITY("tax_security", "세율·치안", "⚖", AdminTier.DONG, "영지별 세율·치안·징병", AdminActionKind.NAVIGATE, "EMPIRE", 1),
+    BASE("base", "기본 거점", "🏯", AdminTier.DONG, "내 거점 운영", AdminActionKind.NAVIGATE, "DOMAIN", 0, 0),
+    ADJACENT_WAR("adjacent_war", "인접 전투", "⚔", AdminTier.DONG, "인접 지역 교전", AdminActionKind.NAVIGATE, "MAP", 1, 0),
+    DIPLOMACY("diplomacy", "외교", "🤝", AdminTier.DONG, "조약·협상", AdminActionKind.NAVIGATE, "FEDERATION", 0, 0),
+    CONSTRUCTION("construction", "공작", "🧠", AdminTier.DONG, "보급 차단·여론전·정찰", AdminActionKind.NAVIGATE, "MAP", 1, 0),
+    VICEROY("viceroy", "태수 일임", "🎖", AdminTier.DONG, "영웅에게 통치 위임", AdminActionKind.NAVIGATE, "FEDERATION", 1, 1),
+    TAX_SECURITY("tax_security", "세율·치안", "⚖", AdminTier.DONG, "영지별 세율·치안·징병", AdminActionKind.NAVIGATE, "FEDERATION", 1, 1),
 
     // ── 2단계 · 시·군·구 ─────────────────────────────────────────
     CITY_HALL("city_hall", "시청사", "🏛", AdminTier.CITY, "의회 권한 +5 · 명성 +2", AdminActionKind.EFFECT, cost = 1_200),
     UNIFIED_TAX("unified_tax", "통합 세제", "💰", AdminTier.CITY, "전 영지 세율 한 단계 ↑", AdminActionKind.EFFECT, cost = 900),
     UNIFIED_SECURITY("unified_security", "통합 치안", "🛡", AdminTier.CITY, "전 영지 치안 +10", AdminActionKind.EFFECT, cost = 700),
     LEGION("legion", "광역 군단", "⚔", AdminTier.CITY, "정규 병력 상한의 8% 즉시 모집", AdminActionKind.EFFECT, cost = 1_500),
-    CITY_WAR("city_war", "시군구 전쟁", "🎯", AdminTier.CITY, "의회 전쟁 안건 상정", AdminActionKind.NAVIGATE, "DOMAIN", 5),
+    CITY_WAR("city_war", "시군구 전쟁", "🎯", AdminTier.CITY, "의회 전쟁 안건 상정", AdminActionKind.NAVIGATE, "DOMAIN", 2, 2),
     CITY_ALLIANCE("city_alliance", "시군구 동맹", "🤝", AdminTier.CITY, "외교 +6 · 우호 영지 +1", AdminActionKind.EFFECT, cost = 500),
 
     // ── 3단계 · 도·광역시 ────────────────────────────────────────
